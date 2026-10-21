@@ -5,9 +5,9 @@ using UnityEngine.UI;
 
 public static class GuildPopupPrefabBuilder
 {
-    private const string PopupSpritePath = "Assets/Resources/Art/Guide/guild_popup_frame.png";
-    private const string ConfirmSpritePath = "Assets/Resources/Art/Guide/guild_confirm_button.png";
-    private const string PrefabFolder = "Assets/Resources/Prefabs/Guild";
+    private const string PopupSpritePath = "Assets/Resources/Art/Sprites/Gameplay/Guide/guild_popup_frame.png";
+    private const string ConfirmSpritePath = "Assets/Resources/Art/Sprites/Gameplay/Guide/guild_confirm_button.png";
+    private const string PrefabFolder = "Assets/Resources/Prefabs/Gameplay/Guide";
 
     private static readonly string[] Names = { "Guild01", "Guild02", "Guild03", "Guild04" };
 

@@ -1,11 +1,11 @@
 {
   "sceneBackground": "",
   "boardBackground": "",
-  "boardCell": "DiamondPrefab/Sprites/carpet_background_.png",
-  "carpet": "Art/diamond_carpet.png",
+  "boardCell": "Art/Sprites/Gameplay/Diamond/carpet_background_.png",
+  "carpet": "Art/Sprites/Gameplay/diamond_carpet.png",
   "target": "",
-  "backIcon": "Art/icon_back_arrow.png",
-  "restartIcon": "Art/icon_restart_arrow.png",
+  "backIcon": "Art/Sprites/Gameplay/icon_back_arrow.png",
+  "restartIcon": "Art/Sprites/Gameplay/icon_restart_arrow.png",
   "sceneBackgroundColor": "#f4f0e8",
   "boardBackgroundColor": "#ffffff",
   "emptyCellColor": "#ffffff",
@@ -13,7 +13,7 @@
     {
       "chapterIndex": 1,
       "levels": [1, 2, 3],
-      "sceneBackground": "Art/chapter_1_background.png",
+      "sceneBackground": "Art/Sprites/Gameplay/chapter_1_background.png",
       "sceneBackgroundColor": "#f4f0e8",
       "boardBackgroundColor": "#ffffff",
       "emptyCellColor": "#ffffff"
@@ -21,7 +21,7 @@
     {
       "chapterIndex": 2,
       "levels": [4, 5, 6],
-      "sceneBackground": "Art/chapter_2_background.png",
+      "sceneBackground": "Art/Sprites/Gameplay/chapter_2_background.png",
       "sceneBackgroundColor": "#e8f1f4",
       "boardBackgroundColor": "#f8fcff",
       "emptyCellColor": "#ffffff"
@@ -29,7 +29,7 @@
     {
       "chapterIndex": 3,
       "levels": [7, 8, 9],
-      "sceneBackground": "Art/chapter_3_background.png",
+      "sceneBackground": "Art/Sprites/Gameplay/chapter_3_background.png",
       "sceneBackgroundColor": "#eef2e6",
       "boardBackgroundColor": "#fbfff7",
       "emptyCellColor": "#ffffff"
@@ -37,7 +37,7 @@
     {
       "chapterIndex": 4,
       "levels": [10, 11, 12],
-      "sceneBackground": "Art/chapter_4_background.png",
+      "sceneBackground": "Art/Sprites/Gameplay/chapter_4_background.png",
       "sceneBackgroundColor": "#f3e9ee",
       "boardBackgroundColor": "#fff9fc",
       "emptyCellColor": "#ffffff"
@@ -45,7 +45,7 @@
     {
       "chapterIndex": 5,
       "levels": [13],
-      "sceneBackground": "Art/chapter_4_background.png",
+      "sceneBackground": "Art/Sprites/Gameplay/chapter_4_background.png",
       "sceneBackgroundColor": "#f3e9ee",
       "boardBackgroundColor": "#fff9fc",
       "emptyCellColor": "#ffffff"

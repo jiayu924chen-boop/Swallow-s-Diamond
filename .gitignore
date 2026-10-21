@@ -15,3 +15,7 @@
 *.mdb
 *.opendb
 *.VC.db
+
+# Local migration / validation evidence
+/work/
+/unity-import.log
