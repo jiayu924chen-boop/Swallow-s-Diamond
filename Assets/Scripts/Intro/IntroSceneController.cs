@@ -83,9 +83,146 @@ public sealed partial class IntroSceneController : MonoBehaviour
         AudioManager.EnsureExists();
         CarpetBgmPlayer.EnsurePlaying();
         uiFont = LoadUiFont();
+        if(!Journey.Story) { StartCoroutine(Splash()); return; }
+        Journey.Story=false;
         config = LoadConfig();
+        if(JourneyText.English)
+        {
+            config.storyPages=new[]{
+                new IntroStoryPage{lines=new[]{
+                    "The Happy Prince once stood above the city.","Gold covered him. A ruby and two sapphires sparkled in the light.",
+                    "He saw a sick boy, a cold writer and a little match seller.","He gave them his jewels, one by one.",
+                    "In the long winter his lead heart broke.","The city forgot him. Only a bare statue remained."}},
+                new IntroStoryPage{lines=new[]{
+                    "One day a travelling craftswoman named Remedios arrived.","She knew the story of the Happy Prince.",
+                    "People still remembered his kindness.","She believed a generous heart could beat again.",
+                    "In the spring sunshine she opened her toolbox.","She would help the prince greet the dawn again."}}
+            };
+        }
         BuildUi();
         BuildVideoPlayer();
+        JourneyEvents.Tutorial("comic","intro");
+        titleLayer.gameObject.SetActive(false);
+        overlayLayer.gameObject.SetActive(false);
+        skipPanel=new FlowPanel(transform,uiFont,500);
+        comic=new FlowPanel(transform,uiFont,450);
+        ShowComic();
+        skipPanel.Key("跳过",()=>{JourneyEvents.EndTutorial("tutorial_skip",pageIndex);FinishStory();},.025f,.76f,.21f,.054f);
+    }
+
+    FlowPanel comic;
+    void ShowComic()
+    {
+        comic.Clear();
+        comic.Backdrop();
+        comic.Shade(.025f,NextPanel);
+        var story=GetCurrentPage();
+        if(story?.lines==null || story.lines.Length==0)
+        {
+            JourneyEvents.LoadFailure("comic","missing_story");
+            comic.Key("剧情加载失败，重试",()=>{config=LoadConfig();ShowComic();},.44f);
+            return;
+        }
+        int count=Mathf.CeilToInt(story.lines.Length/2f);
+        float pitch=.78f/count;
+        for(int i=0;i<=lineIndex && i<count;i++)
+        {
+            float top=.095f+i*pitch;
+            bool flip=(i+pageIndex)%2!=0;
+            comic.Card(.04f,top,.92f,pitch-.014f);
+            float x=flip?.64f:.078f;
+            float center=top+(pitch-.014f)*.5f;
+            if(pageIndex==0 && i==0)
+            {
+                var sapphire=new Color32(65,110,212,255);
+                comic.Box(x+.075f,center-.082f,.15f,.09f,FlowPanel.Ruby,FlowPanel.Gem);
+                comic.Box(x+.012f,center,.13f,.08f,sapphire,FlowPanel.Gem);
+                comic.Box(x+.158f,center,.13f,.08f,sapphire,FlowPanel.Gem);
+            }
+            else
+            {
+                bool gem=pageIndex==0 || i>1;
+                string art=gem?FlowPanel.Gem:i==0?"Menu/menu_character_chibi_static_final":"Menu/workbench_pixel";
+                Color tint=!gem?Color.white:pageIndex>0?FlowPanel.Gold:i==1?FlowPanel.Ruby:Color.gray;
+                comic.Box(x+.018f,top+.024f,.264f,pitch-.062f,tint,art);
+            }
+            string line=story.lines[i*2];
+            if(i*2+1<story.lines.Length)line+=(JourneyText.English?" ":"")+story.lines[i*2+1];
+            if(!JourneyText.English)
+            {
+                // Keep long unspaced Chinese sentences readable with legacy uGUI Best Fit.
+                for(int pos=13;pos<line.Length;pos+=14)
+                {
+                    if("，。！？、；".Contains(line[pos].ToString()))pos++;
+                    if(pos<line.Length)line=line.Insert(pos,"\n");
+                }
+            }
+            var caption=comic.Label(line,flip?.09f:.375f,top+.018f,.53f,pitch-.06f,FlowPanel.Ink);
+            caption.alignment=TextAnchor.MiddleLeft;
+            caption.resizeTextMaxSize=Mathf.Max(22,Mathf.RoundToInt(Screen.width*.036f));
+        }
+        if(lineIndex+1==count && pageIndex+1>=StoryPageCount())
+            comic.Key("点击继续  ·  Tap to continue",NextPanel,.896f,primary:true);
+        else comic.Label("点击展开下一格",.1f,.90f,.8f,.055f,FlowPanel.Paper);
+    }
+    void NextPanel()
+    {
+        var story=GetCurrentPage();
+        if(story?.lines==null)return;
+        if(++lineIndex*2>=story.lines.Length)
+        {
+            lineIndex=0;
+            if(++pageIndex>=StoryPageCount()) {comic.Clear();StartVideo();return;}
+        }
+        ShowComic();
+    }
+
+    FlowPanel skipPanel;
+    IEnumerator Splash()
+    {
+        var splash=new FlowPanel(transform,uiFont,500);
+        splash.Shade(1);
+        splash.Box(.33f,.38f,.34f,.21f,FlowPanel.Gold,FlowPanel.Gem);
+        splash.Label("SWALLOW’S DIAMOND",.08f,.60f,.84f,.07f,FlowPanel.Paper);
+        yield return new WaitForSecondsRealtime(.65f);
+        splash.Clear(); splash.Backdrop(true);
+        splash.Logo(.28f);
+        if(!Application.CanStreamedLevelBeLoaded(CarpetLevelFlow.MenuSceneName))
+        {
+            JourneyEvents.LoadFailure("startup","missing_scene");
+            splash.Note("加载失败，请重试");
+            splash.Key("重试",()=>{Destroy(splash.root.parent.gameObject);StartCoroutine(Splash());},.67f); yield break;
+        }
+        var op=SceneManager.LoadSceneAsync(CarpetLevelFlow.MenuSceneName);
+        op.allowSceneActivation=false;
+        splash.Frame(OzTheme.Current.Night,.15f,.659f,.70f,.062f);
+        var bar=splash.Box(.18f,.68f,0,.016f,FlowPanel.Gold).rectTransform;
+        float t=0;
+        while(t<1)
+        {
+            t=Mathf.MoveTowards(t,Mathf.Clamp01(op.progress/.9f),Time.unscaledDeltaTime*2);
+            bar.anchorMax=new Vector2(.18f+.64f*t,bar.anchorMax.y);
+            yield return null;
+        }
+        op.allowSceneActivation=true;
+    }
+
+    void FinishStory()
+    {
+        if(CarpetLevelFlow.IsTransitioning)return;
+        StopAllCoroutines();
+        if(videoPlayer) videoPlayer.Stop();
+        skipPanel.Clear();
+        skipPanel.Shade(1);
+        if(!Journey.Save(0,0))
+        {
+            skipPanel.Key("保存失败，重试",FinishStory,.44f);
+            skipPanel.Key("返回主页",CarpetLevelFlow.EnterMenuFromIntro,.56f);
+            return;
+        }
+        JourneyEvents.EndTutorial();
+        Journey.AutoStart=true;
+        CarpetLevelFlow.EnterMenuFromIntro();
     }
 
     private void OnDestroy()
@@ -322,8 +459,7 @@ public sealed partial class IntroSceneController : MonoBehaviour
             yield return null;
         }
 
-        CarpetLevelFlow.RequestMenuGuide(GuideTextType.StartGame);
-        CarpetLevelFlow.EnterMenuFromIntro();
+        FinishStory();
     }
 
     private IntroStoryPage GetCurrentPage()

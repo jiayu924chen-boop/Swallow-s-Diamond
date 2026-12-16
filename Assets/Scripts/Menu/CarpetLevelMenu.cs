@@ -137,48 +137,37 @@ public sealed partial class CarpetLevelMenu : MonoBehaviour
             return;
         }
 
-        LoadProgress();
-        if (instance.TryStartSwallowsEndingGate())
-        {
-            return;
-        }
-
-        instance.BindChapterButtons();
-        instance.TryStartSwallowsEndingGate();
-        instance.TryStartChapterFiveStatueGate();
+        if (Journey.Picker) instance.SelectStage(Journey.Replay?picked:Journey.Done);
+        else instance.Home();
     }
 
     private void Awake()
     {
-        instance = this;
+        instance=this;
         CarpetBgmPlayer.EnsurePlaying();
-        uiFont = LoadUiFont();
+        uiFont=LoadUiFont();
         ApplyJsonConfig();
-        settingsButtonSprite = LoadSpriteResource(SettingsButtonIconPath);
-        LoadProgress();
-        ApplySoundSetting();
-        BindExistingUi();
+        EnsureEventSystemExists();
+        foreach(Transform child in transform) child.gameObject.SetActive(false);
+        page=new FlowPanel(transform,uiFont);
+        Journey.Read();
+        Home();
     }
 
     private void Start()
     {
-        if (!CarpetLevelFlow.TryConsumePendingMenuGuide(out GuideTextType guideType))
+        if(Journey.AutoStart)
         {
-            TryStartSwallowsEndingGate();
-            TryStartChapterFiveStatueGate();
-            return;
+            Journey.AutoStart=false;
+            JourneyEvents.Entry=Journey.StoryEntry;
+            StartCoroutine(EnterAfterTransition());
         }
-
-        GuideLayerController guideLayer = GetComponentInChildren<GuideLayerController>(true);
-        if (guideLayer == null)
-        {
-            Debug.LogWarning("CarpetLevelMenu guide layer is missing.");
-            return;
-        }
-
-        guideLayer.GuideCompleted -= HandleGuideCompleted;
-        guideLayer.GuideCompleted += HandleGuideCompleted;
-        guideLayer.StartGuide(guideType);
+    }
+    private System.Collections.IEnumerator EnterAfterTransition()
+    {
+        page.Shade(1);
+        while(CarpetLevelFlow.IsTransitioning) yield return null;
+        ContinueRun();
     }
 
     private void OnDestroy()
@@ -506,8 +495,7 @@ public sealed partial class CarpetLevelMenu : MonoBehaviour
             return;
         }
 
-        MenuButtonConfig config = GetButtonConfig(buttonIndex);
-        int[] levels = config.levels == null ? Array.Empty<int>() : config.levels.Where(level => level > 0).ToArray();
+        int[] levels = GetConfiguredLevels(buttonIndex);
         if (levels.Length == 0)
         {
             Debug.LogWarning("Menu button has no configured levels: " + buttonIndex);
@@ -582,6 +570,19 @@ public sealed partial class CarpetLevelMenu : MonoBehaviour
     }
 
     [Serializable]
+    public sealed class MenuFrameRun
+    {
+        public string image;
+        public int ticks = 1;
+    }
+
+    [Serializable]
+    public sealed class MenuFrameSequence
+    {
+        public MenuFrameRun[] frames;
+    }
+
+    [Serializable]
     public sealed class MenuDecorationConfig
     {
         public string id = "";
@@ -596,6 +597,7 @@ public sealed partial class CarpetLevelMenu : MonoBehaviour
         public string shadowColor = "#1a121466";
         public string[] animationFrames = Array.Empty<string>();
         public float[] animationDurations = Array.Empty<float>();
+        public MenuFrameSequence[] triggerSequences;
         public string[] triggerAnimationFolders = Array.Empty<string>();
         public float triggerIntervalSeconds = 5f;
         public float triggerFrameSeconds = 0.05f;

@@ -11,12 +11,7 @@ public sealed partial class CarpetLevelMenu
 {
     public static void AdvanceButtonProgress(int buttonIndex)
     {
-        if (buttonIndex >= 0 && buttonIndex < buttonProgress.Length)
-        {
-            buttonProgress[buttonIndex]++;
-            SaveProgress();
-            RefreshChapterUnlockStates(true);
-        }
+        CompleteButtonProgressAndTryGetNextLevel(buttonIndex, out _);
     }
 
     public static bool CompleteButtonProgressAndTryGetNextLevel(int buttonIndex, out int nextLevel)
@@ -40,7 +35,8 @@ public sealed partial class CarpetLevelMenu
         }
 
         buttonProgress[buttonIndex] = completedProgress;
-        SaveProgress();
+        PlayerPrefs.SetInt(ProgressKeyPrefix + buttonIndex, completedProgress);
+        // Save the updated count and derived chapter states together.
         RefreshChapterUnlockStates(true);
 
         if (completedProgress >= levels.Length)
@@ -111,16 +107,6 @@ public sealed partial class CarpetLevelMenu
             PlayerPrefs.SetInt(ChapterFiveStatuePendingKey, 0);
         }
         RefreshChapterUnlockStates(false);
-        PlayerPrefs.Save();
-    }
-
-    private static void SaveProgress()
-    {
-        for (int i = 0; i < buttonProgress.Length; i++)
-        {
-            PlayerPrefs.SetInt(ProgressKeyPrefix + i, Mathf.Max(0, buttonProgress[i]));
-        }
-        PlayerPrefs.Save();
     }
 
     private static int DeriveChapterUnlockState(int index)
@@ -158,7 +144,15 @@ public sealed partial class CarpetLevelMenu
     {
         CarpetLevelMenu menu = instance != null ? instance : FindObjectOfType<CarpetLevelMenu>();
         MenuButtonConfig config = menu != null ? menu.GetButtonConfig(index) : CreateDefaultButtonConfig(index);
-        return config.levels == null ? Array.Empty<int>() : config.levels.Where(level => level > 0).ToArray();
+        int[] levels = config.levels ?? Array.Empty<int>();
+        return Array.Exists(levels, level => level <= 0) ? Array.FindAll(levels, level => level > 0) : levels;
+    }
+
+    public static int FindChapterForLevel(int level)
+    {
+        for (int i = 0; i < ChapterButtonCount; i++)
+            if (Array.IndexOf(GetConfiguredLevels(i), level) >= 0) return i;
+        return -1;
     }
 
     public static bool TryGetEntryChapterIndexForLevel(int level, out int chapterIndex)

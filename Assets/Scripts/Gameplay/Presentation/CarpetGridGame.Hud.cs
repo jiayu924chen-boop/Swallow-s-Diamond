@@ -94,14 +94,15 @@ public sealed partial class CarpetGridGame
 
     private void RenderHeader()
     {
-        int painted = state.cells.Count(c => !string.IsNullOrEmpty(c.color));
-        int carpets = state.carpets.Count(c => c.alive);
-        int unfinished = state.carpets.Count(c => c.alive && !(c.length <= 0 && IsAtAnySameColorTarget(c)));
         if (modeTitle != null) modeTitle.text = "关卡模式";
-        if (activeHint != null) activeHint.text = state.victory ? "已通关" : (state.cells.Count == 0 ? "未载入关卡" : "剩余目标 " + unfinished);
+        if (activeHint != null)
+        {
+            int unfinished = state.carpets.Count(c => c.alive && (c.length > 0 || !Rules.IsAtAnySameColorTarget(c)));
+            activeHint.text = state.victory ? "已通关" : (state.cells.Count == 0 ? "未载入关卡" : "剩余目标 " + unfinished);
+        }
         if (boardInfo != null) boardInfo.text = state.cells.Count == 0 ? "棋盘未载入" : state.cols + " x " + state.rows + " | 当前关卡 " + (state.currentLevel > 0 ? state.currentLevel.ToString() : "未载入");
-        if (paintedText != null) paintedText.text = "染色 " + painted;
-        if (carpetText != null) carpetText.text = "地毯 " + carpets;
+        if (paintedText != null) paintedText.text = "染色 " + state.cells.Count(c => !string.IsNullOrEmpty(c.color));
+        if (carpetText != null) carpetText.text = "钻石 " + state.carpets.Count(c => c.alive);
         if (currentLevelText != null) currentLevelText.text = state.currentLevel > 0 ? LevelTitleLabel + " " + state.currentLevel : LevelTitleLabel;
         RenderLevelTitleSprites();
     }
@@ -173,7 +174,7 @@ public sealed partial class CarpetGridGame
     {
         if (toastText != null)
         {
-            toastText.text = message;
+            toastText.text = gardenBoard && message!=null ? message.Replace("颗钻石","只精灵").Replace("钻石","精灵") : message;
         }
     }
 }

@@ -19,16 +19,17 @@ public sealed class UiPressScale : MonoBehaviour, IPointerDownHandler, IPointerU
         animator.updateMode = AnimatorUpdateMode.UnscaledTime;
     }
 
-    private void OnEnable() => SetPressed(false);
-    private void OnDisable()
+    private void OnEnable()
     {
         SetPressed(false);
-        if (animator != null && animator.runtimeAnimatorController != null)
+        if (animator != null && animator.isActiveAndEnabled && animator.runtimeAnimatorController != null)
         {
             animator.Play("Normal", 0, 0f);
             animator.Update(0f);
         }
     }
+
+    private void OnDisable() => SetPressed(false);
 
     public void OnPointerDown(PointerEventData eventData)
     {
@@ -40,6 +41,6 @@ public sealed class UiPressScale : MonoBehaviour, IPointerDownHandler, IPointerU
 
     private void SetPressed(bool pressed)
     {
-        if (animator != null && animator.runtimeAnimatorController != null) animator.SetBool(Pressed, pressed);
+        if (animator != null && animator.isActiveAndEnabled && animator.runtimeAnimatorController != null) animator.SetBool(Pressed, pressed);
     }
 }

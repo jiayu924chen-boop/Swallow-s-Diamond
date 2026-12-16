@@ -24,6 +24,20 @@ public static class DiamondProjectValidation
     [MenuItem("Tools/Swallow Diamond/Validate Native Assets and Scenes")]
     public static void ValidateAssets()
     {
+        var skin=Resources.Load<OzTheme>("Config/OzTheme");
+        if (!skin) throw new InvalidOperationException("OzTheme is missing");
+        foreach (var field in typeof(OzTheme).GetFields())
+        {
+            if (field.FieldType!=typeof(Sprite)) continue;
+            var sprite=field.GetValue(skin) as Sprite;
+            if (!sprite || sprite.texture.filterMode!=FilterMode.Point)
+                throw new InvalidOperationException("Missing or non-pixel sprite: "+field.Name);
+        }
+        foreach (var sprite in new[]{skin.Night,skin.Jade,skin.Amber,skin.Ivory,skin.Parchment,skin.Slate,skin.Chip,skin.ToggleOn,skin.ToggleOff,skin.Knob})
+            if (sprite.border==Vector4.zero) throw new InvalidOperationException("Missing nine-slice border: "+sprite.name);
+        foreach(var clip in new[]{skin.CloudDrift,skin.LeafSway,skin.MoonPulse,skin.StarGlint,skin.TitleShine})
+            if(!clip || !clip.legacy || clip.length<=0 || clip.wrapMode!=WrapMode.Loop)
+                throw new InvalidOperationException("Missing or invalid looping home animation: "+clip);
         IntroViewBaker.Validate();
         ValidateAnimationContracts();
         foreach (string guid in AssetDatabase.FindAssets("t:Prefab", new[] { "Assets" }))

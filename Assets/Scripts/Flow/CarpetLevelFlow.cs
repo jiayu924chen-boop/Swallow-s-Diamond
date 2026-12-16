@@ -96,7 +96,6 @@ public static class CarpetLevelFlow
 
         if (RequestedButtonIndex >= 0 && CarpetLevelMenu.CompleteButtonProgressAndTryGetNextLevel(RequestedButtonIndex, out nextLevel))
         {
-            RequestedLevel = nextLevel;
             return true;
         }
 
@@ -132,6 +131,8 @@ public static class CarpetLevelFlow
 
     public static void ResetGameAndReturnToIntro()
     {
+        if (transitionInProgress) return;
+        hasPendingMenuGuide = false;
         RequestedButtonIndex = -1;
         RequestedLevel = 0;
         CarpetLevelMenu.ResetSavedProgress();

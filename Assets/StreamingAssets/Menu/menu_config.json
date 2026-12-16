@@ -138,10 +138,163 @@
       "shadowScale": {},
       "animationFrames": [],
       "animationDurations": [],
-      "triggerAnimationFolders": [
-        "Art/Sprites/Menu/animation/npc1_cutout",
-        "Art/Sprites/Menu/animation/npc2_cutout",
-        "Art/Sprites/Menu/animation/npc3_cutout"
+      "triggerSequences": [
+        {
+          "frames": [
+            {
+              "image": "Art/Sprites/Menu/animation/npc1_cutout/35",
+              "ticks": 3
+            },
+            {
+              "image": "Art/Sprites/Menu/animation/npc1_cutout/38",
+              "ticks": 8
+            },
+            {
+              "image": "Art/Sprites/Menu/animation/npc1_cutout/46",
+              "ticks": 7
+            },
+            {
+              "image": "Art/Sprites/Menu/animation/npc1_cutout/53",
+              "ticks": 5
+            },
+            {
+              "image": "Art/Sprites/Menu/animation/npc1_cutout/58",
+              "ticks": 7
+            },
+            {
+              "image": "Art/Sprites/Menu/animation/npc1_cutout/65",
+              "ticks": 4
+            },
+            {
+              "image": "Art/Sprites/Menu/animation/npc1_cutout/69",
+              "ticks": 8
+            },
+            {
+              "image": "Art/Sprites/Menu/animation/npc1_cutout/77",
+              "ticks": 7
+            },
+            {
+              "image": "Art/Sprites/Menu/animation/npc1_cutout/84",
+              "ticks": 7
+            },
+            {
+              "image": "Art/Sprites/Menu/animation/npc1_cutout/91",
+              "ticks": 8
+            },
+            {
+              "image": "Art/Sprites/Menu/animation/npc1_cutout/99",
+              "ticks": 7
+            },
+            {
+              "image": "Art/Sprites/Menu/animation/npc1_cutout/106",
+              "ticks": 7
+            },
+            {
+              "image": "Art/Sprites/Menu/animation/npc1_cutout/113",
+              "ticks": 1
+            }
+          ]
+        },
+        {
+          "frames": [
+            {
+              "image": "Art/Sprites/Menu/animation/npc2_cutout/46",
+              "ticks": 2
+            },
+            {
+              "image": "Art/Sprites/Menu/animation/npc2_cutout/48",
+              "ticks": 7
+            },
+            {
+              "image": "Art/Sprites/Menu/animation/npc2_cutout/55",
+              "ticks": 6
+            },
+            {
+              "image": "Art/Sprites/Menu/animation/npc2_cutout/61",
+              "ticks": 7
+            },
+            {
+              "image": "Art/Sprites/Menu/animation/npc2_cutout/68",
+              "ticks": 7
+            },
+            {
+              "image": "Art/Sprites/Menu/animation/npc2_cutout/75",
+              "ticks": 6
+            },
+            {
+              "image": "Art/Sprites/Menu/animation/npc2_cutout/81",
+              "ticks": 5
+            },
+            {
+              "image": "Art/Sprites/Menu/animation/npc2_cutout/86",
+              "ticks": 7
+            },
+            {
+              "image": "Art/Sprites/Menu/animation/npc2_cutout/93",
+              "ticks": 8
+            },
+            {
+              "image": "Art/Sprites/Menu/animation/npc2_cutout/101",
+              "ticks": 6
+            },
+            {
+              "image": "Art/Sprites/Menu/animation/npc2_cutout/107",
+              "ticks": 1
+            }
+          ]
+        },
+        {
+          "frames": [
+            {
+              "image": "Art/Sprites/Menu/animation/npc3_cutout/62",
+              "ticks": 6
+            },
+            {
+              "image": "Art/Sprites/Menu/animation/npc3_cutout/68",
+              "ticks": 7
+            },
+            {
+              "image": "Art/Sprites/Menu/animation/npc3_cutout/75",
+              "ticks": 8
+            },
+            {
+              "image": "Art/Sprites/Menu/animation/npc3_cutout/83",
+              "ticks": 6
+            },
+            {
+              "image": "Art/Sprites/Menu/animation/npc3_cutout/89",
+              "ticks": 5
+            },
+            {
+              "image": "Art/Sprites/Menu/animation/npc3_cutout/94",
+              "ticks": 7
+            },
+            {
+              "image": "Art/Sprites/Menu/animation/npc3_cutout/101",
+              "ticks": 8
+            },
+            {
+              "image": "Art/Sprites/Menu/animation/npc3_cutout/109",
+              "ticks": 7
+            },
+            {
+              "image": "Art/Sprites/Menu/animation/npc3_cutout/116",
+              "ticks": 7
+            },
+            {
+              "image": "Art/Sprites/Menu/animation/npc3_cutout/123",
+              "ticks": 8
+            },
+            {
+              "image": "Art/Sprites/Menu/animation/npc3_cutout/131",
+              "ticks": 7
+            },
+            {
+              "image": "Art/Sprites/Menu/animation/npc3_cutout/138",
+              "ticks": 6
+            }
+          ]
+        }
       ],
       "triggerIntervalSeconds": 5.0,
       "triggerFrameSeconds": 0.05,

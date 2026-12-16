@@ -8,6 +8,7 @@ using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.SceneManagement;
+using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
 /// <summary>Batch integration check. Snapshots and restores every project PlayerPrefs key it may touch.</summary>
@@ -31,12 +32,24 @@ public static class DiamondPlayModeSmoke
         Application.logMessageReceived += OnLog;
     }
 
+    private const string PreviousScene = "DiamondSmoke.PreviousScene";
+
+    [MenuItem("Tools/Swallow Diamond/Validate Campaign %#&F8")]
     public static void Run()
     {
         if (EditorApplication.isPlayingOrWillChangePlaymode) throw new InvalidOperationException("Smoke check requires edit mode.");
+        var scene = SceneManager.GetActiveScene();
+        if (!Application.isBatchMode && (SceneManager.sceneCount != 1 || scene.isDirty || string.IsNullOrEmpty(scene.path)
+            || PrefabStageUtility.GetCurrentPrefabStage() != null))
+            throw new InvalidOperationException("Open one saved, clean scene before running campaign validation.");
+        SessionState.SetString(PreviousScene, scene.path);
+        GameplayRegressionChecks.RunAll();
+        DiamondProjectValidation.ValidateAssets();
+        Directory.CreateDirectory("Logs/Validation");
+        File.WriteAllText("Logs/Validation/play-smoke.json", "{\"passed\":false,\"detail\":\"Running\"}");
         var keys = new List<string> {
             "carpet-menu-first-chapter-unlocked", "carpet-menu-chapter-five-statue-pending", "carpet-menu-chapter-five-statue-completed",
-            "carpet-menu-swallows-ending-pending", "carpet-menu-swallows-ending-completed", "carpet-setting-sound", "carpet-setting-sfx", "carpet-setting-vibration"
+            "carpet-menu-swallows-ending-pending", "carpet-menu-swallows-ending-completed", "carpet-setting-sound", "carpet-setting-sfx", "carpet-setting-vibration", "diamond-language", "diamond-garden"
         };
         for (int i = 0; i < 5; i++)
         {
@@ -52,6 +65,7 @@ public static class DiamondPlayModeSmoke
         // Skip modal popups for this interaction check; their prefabs are checked separately.
         for (int i = 1; i <= 4; i++) PlayerPrefs.SetInt(GuildPopup.SaveKeyForIndex(i), 1);
         PlayerPrefs.Save();
+        SessionState.SetString("DiamondSmoke.Id",Guid.NewGuid().ToString("N"));
         SessionState.SetBool(Active, true);
         SessionState.SetInt(Stage, 0);
         SessionState.SetString(Result, "");
@@ -61,9 +75,18 @@ public static class DiamondPlayModeSmoke
         EditorApplication.isPlaying = true;
     }
 
+    private static void Click(string label)
+    {
+        Button b=UnityEngine.Object.FindObjectsOfType<Button>().Where(x=>x.name=="Action."+label && x.interactable)
+            .OrderByDescending(x=>x.GetComponentInParent<Canvas>().sortingOrder).First();
+        b.onClick.Invoke();
+    }
+    private static string TestPath => Path.GetFullPath("Temp/DiamondSmoke-"+SessionState.GetString("DiamondSmoke.Id","")+".save");
+
     private static void Tick()
     {
         if (!SessionState.GetBool(Active, false)) return;
+        Journey.TestPath=TestPath;
         if (EditorApplication.timeSinceStartup - SessionState.GetFloat("DiamondSmoke.Start", 0) > 180)
         {
             Finish(false, "Timed out at stage " + SessionState.GetInt(Stage, 0));
@@ -73,58 +96,31 @@ public static class DiamondPlayModeSmoke
         try
         {
             int stage = SessionState.GetInt(Stage, 0);
+            // Editor wall time advances even if gameplay pauses when the editor loses focus.
+            if (stage==12 || stage==14 || stage==16)
+            {
+                var settling=UnityEngine.Object.FindObjectOfType<CarpetGridGame>();
+                if (!settling || !(bool)Get(settling,"settled")) return;
+            }
             switch (stage)
             {
                 case 0:
-                    IntroView intro = UnityEngine.Object.FindObjectOfType<IntroView>();
-                    if (intro == null) return;
-                    Require(intro.HasRequiredBindings, "Intro prefab bindings");
-                    Require(intro.storyHint.font != null && intro.transitionText.font != null, "Intro prefab text fonts resolved");
-                    Capture("intro");
-                    intro.startButton.onClick.Invoke();
-                    Require(intro.overlayLayer.gameObject.activeSelf, "Intro start button opens story");
-                    // Exercise the same guide request as the end of the intro,
-                    // while avoiding a video-duration dependency in this check.
-                    CarpetLevelFlow.RequestMenuGuide(GuideTextType.StartGame);
-                    CarpetLevelFlow.EnterMenuFromIntro();
-                    Next(1);
-                    break;
-                case 1:
-                    CarpetLevelMenu menu = UnityEngine.Object.FindObjectOfType<CarpetLevelMenu>();
-                    if (menu == null || CarpetLevelFlow.IsTransitioning) return;
-                    Button[] buttons = (Button[])typeof(CarpetLevelMenu).GetField("chapterButtons", Fields).GetValue(menu);
-                    Require(buttons.Length == 5 && buttons.All(button => button != null), "Five explicit chapter bindings");
-                    Require(!buttons[0].interactable, "Fresh first chapter waits for the start guide");
-                    GuideLayerController guide = menu.GetComponentInChildren<GuideLayerController>(true);
-                    Require(guide != null, "Initial menu guide is present");
-                    GuideDialogueConfig dialogue = (GuideDialogueConfig)Get(guide, "activeDialogue");
-                    Require(dialogue != null && dialogue.lines != null && dialogue.lines.Length > 0, "Initial guide dialogue started");
-                    Button next = (Button)Get(guide, "nextButton");
-                    Require(next != null && next.interactable, "Initial guide next button is bound");
-                    for (int line = 0; line < dialogue.lines.Length; line++) next.onClick.Invoke();
-                    Require(PlayerPrefs.GetInt("carpet-menu-first-chapter-unlocked", 0) == 1, "Guide completion unlocks first chapter");
-                    Require(buttons[0].interactable && buttons.Skip(1).All(button => !button.interactable), "Only first chapter is open");
-                    // Let the authored unlock transition advance before checking
-                    // the settled visual state or taking a preview.
-                    Next(10, 1.5f);
-                    break;
-                case 10:
-                    CarpetLevelMenu settledMenu = UnityEngine.Object.FindObjectOfType<CarpetLevelMenu>();
-                    Require(settledMenu != null, "Menu remains active after guide unlock");
-                    Button[] settledButtons = (Button[])typeof(CarpetLevelMenu).GetField("chapterButtons", Fields).GetValue(settledMenu);
-                    ChapterButtonStateController chapterView = settledButtons[0].GetComponent<ChapterButtonStateController>();
-                    Require(chapterView != null && chapterView.CurrentState == ChapterButtonState.Unlock, "First chapter has authored unlocked state");
-                    Require(settledButtons[0].gameObject.activeInHierarchy && settledButtons[0].transform.lossyScale.sqrMagnitude > 0.01f, "First chapter visual is active");
-                    Animator chapterAnimator = settledButtons[0].GetComponent<Animator>();
-                    Require(chapterAnimator != null && chapterAnimator.GetCurrentAnimatorStateInfo(0).IsName("Unlock"), "Chapter Animator settles in Unlock without being interrupted");
-                    GameObject unlockedVisual = (GameObject)Get(chapterView, "unlockState");
-                    Image unlockedImage = unlockedVisual.GetComponent<Image>();
-                    Require(unlockedVisual.activeInHierarchy && unlockedImage != null && unlockedImage.sprite != null && unlockedImage.color.a > 0.9f && unlockedImage.fillAmount > 0.99f, "Unlocked chapter artwork is fully visible");
-                    Capture("menu");
-                    settledButtons[0].onClick.Invoke();
-                    Require(CarpetLevelFlow.IsTransitioning, "First chapter button starts gameplay");
-                    Next(2);
-                    break;
+                    if(UnityEngine.Object.FindObjectOfType<CarpetLevelMenu>()==null || CarpetLevelFlow.IsTransitioning)return;
+                    Require(!Journey.Started,"Fresh campaign");
+                    Capture("menu"); Capture("home-hd",1080,1920);
+                    CheckHomeMotion();
+                    Click("设置");
+                    Capture("settings");
+                    Click("语言    简体中文"); Click("English");
+                    Require(JourneyText.English,"English language choice saved");
+                    Capture("english");
+                    Click("语言    English"); Click("简体中文");
+                    Require(!JourneyText.English,"Chinese language choice saved");
+                    var music = UnityEngine.Object.FindObjectsOfType<Button>().Single(b => b.name=="Option.sound");
+                    music.onClick.Invoke();
+                    Require(PlayerPrefs.GetInt("carpet-setting-sound",1)==0,"Music switch muted");
+                    UnityEngine.Object.FindObjectsOfType<Button>().Single(b => b.name=="Option.sound").onClick.Invoke();
+                    Click(""); Click("开始游戏"); Next(2); break;
                 case 2:
                     CarpetGridGame game = UnityEngine.Object.FindObjectOfType<CarpetGridGame>();
                     if (game == null || CarpetLevelFlow.IsTransitioning) return;
@@ -133,49 +129,75 @@ public static class DiamondPlayModeSmoke
                     object state = typeof(CarpetGridGame).GetField("state", Fields).GetValue(game);
                     Require((int)Get(state, "currentLevel") == 1, "Resources level 1 loaded");
                     Require(hud.BoardContent.childCount == 15, "Five by three board rendered");
+                    Capture("guide");
+                    Click("下一步"); Click("下一步"); Click("下一步");
+                    Require(Journey.Step==3,"Spotlight reaches first move");
+                    Click("跳过引导");
                     Capture("gameplay");
-                    Set(state, "activeId", 1);
-                    Set(state, "dragging", true);
-                    MethodInfo move = typeof(CarpetGridGame).GetMethod("MoveActiveTo", Fields);
-                    for (int row = 1; row <= 4; row++) move.Invoke(game, new object[] { row, 1 });
-                    Require((bool)Get(state, "victory"), "Level 1 moves reach victory");
-                    Next(3, 2.5f);
+                    Capture("gameplay-reference-size", 1080, 1920);
+                    Texture2D word = ((Image)Get(hud, "levelWord")).sprite.texture;
+                    Debug.Log($"HUD title: {word.width} x {word.height}, {UnityEngine.Profiling.Profiler.GetRuntimeMemorySizeLong(word)} runtime bytes");
+                    CheckLargeBoard(game, hud.BoardContent);
+                    Next(11);
                     break;
+                case 11:
+                    CarpetGridGame dragGame = UnityEngine.Object.FindObjectOfType<CarpetGridGame>();
+                    object dragState = Get(dragGame, "state");
+                    DragFirstLevel(dragGame.GetComponentInChildren<GameHudView>().BoardContent, dragState);
+                    Require((bool)Get(dragState, "victory"), "Level 1 moves reach victory");
+                    Next(12,.4f); break;
+                case 12:
+                    Require(Journey.Done==1,"First clear saved");
+                    Require(!UnityEngine.Object.FindObjectsOfType<Button>().Any(b=>b.name=="Action.撤回"),"HUD hidden at settlement");
+                    Capture("settlement"); Click("下一关"); Next(3); break;
                 case 3:
                     CarpetGridGame nextGame = UnityEngine.Object.FindObjectOfType<CarpetGridGame>();
                     if (nextGame == null) return;
                     object nextState = typeof(CarpetGridGame).GetField("state", Fields).GetValue(nextGame);
                     if ((int)Get(nextState, "currentLevel") != 2) return;
-                    Require(PlayerPrefs.GetInt("carpet-menu-progress-0", 0) == 1, "Chapter progression recorded");
+                    Require(Journey.Done == 1, "Chapter progression recorded");
                     GameHudView nextHud = nextGame.GetComponentInChildren<GameHudView>();
+                    CheckColorSlide(nextGame,nextHud.BoardContent);
                     object piece = GetCarpet(nextState, 1);
                     Require((int)Get(piece, "row") == 4 && (int)Get(piece, "col") == 4 && (int)Get(piece, "length") == 6, "Level 2 starts in its authored state");
-                    Set(nextState, "activeId", 1);
-                    Set(nextState, "dragging", true);
-                    typeof(CarpetGridGame).GetMethod("MoveActiveTo", Fields).Invoke(nextGame, new object[] { 3, 4 });
-                    Require((int)Get(piece, "row") == 3 && (int)Get(piece, "length") == 5, "Level 2 board changes before restart");
-                    Button restart = (Button)typeof(GameHudView).GetField("restartButton", Fields).GetValue(nextHud);
-                    restart.onClick.Invoke();
-                    Require((int)Get(nextState, "currentLevel") == 2, "Restart keeps active level");
-                    Require(!(bool)Get(nextState, "victory"), "Restart clears victory");
-                    object resetPiece = GetCarpet(nextState, 1);
-                    Require((int)Get(resetPiece, "row") == 4 && (int)Get(resetPiece, "col") == 4 && (int)Get(resetPiece, "length") == 6, "Restart restores the authored board");
-                    Require(((ICollection)Get(resetPiece, "history")).Count == 0, "Restart clears movement history");
-                    Require(PlayerPrefs.GetInt("carpet-menu-progress-0", 0) == 1, "Restart preserves chapter progress at one completed level");
-                    Button back = (Button)typeof(GameHudView).GetField("backButton", Fields).GetValue(nextHud);
-                    back.onClick.Invoke();
+                    using (var mouse = new BoardMouse(nextHud.BoardContent))
+                    {
+                        mouse.Point(4, 4, down: true);
+                        mouse.Point(0, 4);
+                        Require((int)Get(piece, "row") == 1 && (int)Get(piece, "length") == 3,
+                            "Fast drag stops at the blocking diamond");
+                        mouse.Point(1, 3);
+                        Require((int)Get(piece, "col") == 3, "A blocked drag can immediately turn");
+                        mouse.Point(1, 4);
+                        mouse.Point(3, 4, up: true);
+                    }
+                    Require((int)Get(piece, "row") == 3 && (int)Get(piece, "length") == 5,
+                        "Level 2 backtracking before restart");
+                    Next(13); break;
+                case 13:
+                    var current=UnityEngine.Object.FindObjectOfType<CarpetGridGame>();
+                    object currentState=Get(current,"state");
+                    CheckGarden(current);
+                    Click("撤回");
+                    current.GetType().GetMethod("RenderBoard",Fields).Invoke(current,null);
+                    Require(current.GetComponentInChildren<GameHudView>().BoardContent.GetComponentsInChildren<RectTransform>().Count(t=>t.name=="Grass #1")==1,
+                        "Undo keeps the starting tile");
+                    Require(current.GetComponentInChildren<GameHudView>().BoardContent.GetComponentsInChildren<GardenSprigs>().Count(g=>g.Reversing)==1,
+                        "Undo reverses growth on the vacated tile");
+                    Click(""); Click("继续游戏");
+                    Require(FlowPanel.GardenEnabled,"Spirit mode stays active");
+                    Require((int)Get(GetCarpet(currentState,1),"row")==4,"One undo restores whole gesture");
+                    Click("重开"); Click("重开");
+                    Require((int)Get(currentState,"currentLevel")==2 && Journey.Done==1,"Restart preserves progress");
+                    Click(""); Capture("pause"); Click("退出本关"); Click("退出");
                     Next(4);
                     break;
                 case 4:
                     if (CarpetLevelFlow.IsTransitioning || UnityEngine.Object.FindObjectOfType<CarpetGridGame>() != null) return;
                     Require(UnityEngine.Object.FindObjectOfType<CarpetLevelMenu>() != null, "Menu restored after additive gameplay unload");
                     Require(SceneManager.GetActiveScene().name == CarpetLevelFlow.MenuSceneName, "Menu scene active");
-                    Require(PlayerPrefs.GetInt("carpet-menu-progress-0", 0) == 1, "Returning to menu preserves chapter progress");
-                    CarpetLevelMenu resumedMenu = UnityEngine.Object.FindObjectOfType<CarpetLevelMenu>();
-                    Button[] resumedButtons = (Button[])Get(resumedMenu, "chapterButtons");
-                    Require(resumedButtons[0].interactable, "Partially completed first chapter remains open");
-                    resumedButtons[0].onClick.Invoke();
-                    Require(CarpetLevelFlow.IsTransitioning, "Chapter button resumes saved progress");
+                    Require(Journey.Done == 1, "Returning to menu preserves chapter progress");
+                    Click("继续游戏");
                     Next(5);
                     break;
                 case 5:
@@ -183,15 +205,66 @@ public static class DiamondPlayModeSmoke
                     if (resumedGame == null || CarpetLevelFlow.IsTransitioning) return;
                     object resumedState = Get(resumedGame, "state");
                     Require((int)Get(resumedState, "currentLevel") == 2, "Reopening first chapter resumes level 2");
-                    Require(PlayerPrefs.GetInt("carpet-menu-progress-0", 0) == 1, "Reopening a chapter does not advance progress");
+                    Require(Journey.Done == 1, "Reopening a chapter does not advance progress");
                     GameHudView resumedHud = resumedGame.GetComponentInChildren<GameHudView>();
-                    ((Button)Get(resumedHud, "backButton")).onClick.Invoke();
-                    Next(6);
-                    break;
+                    using (var mouse = new BoardMouse(resumedHud.BoardContent))
+                    {
+                        mouse.Drag((4, 4), (4, 3), (3, 3), (3, 4), (2, 4), (2, 3), (1, 3));
+                        mouse.Drag((0, 0), (0, 1), (1, 1), (1, 0), (2, 0), (2, 1), (3, 1));
+                        mouse.Drag((0, 4), (0, 2), (4, 2));
+                    }
+                    Require((bool)Get(resumedState, "victory"), "Level 2 solved through pointer input");
+                    Next(14,.4f); break;
+                case 14:
+                    Click("返回主界面"); Next(6); break;
                 case 6:
                     if (CarpetLevelFlow.IsTransitioning || UnityEngine.Object.FindObjectOfType<CarpetGridGame>() != null) return;
                     Require(UnityEngine.Object.FindObjectOfType<CarpetLevelMenu>() != null, "Menu restored after resumed gameplay");
-                    Require(PlayerPrefs.GetInt("carpet-menu-progress-0", 0) == 1, "Second return preserves chapter progress");
+                    Require(Journey.Done == 2, "Two levels completed");
+                    Capture("saved-menu");
+                    var resume=UnityEngine.Object.FindObjectsOfType<Button>().Single(b=>b.name=="Action.继续游戏");
+                    var start=UnityEngine.Object.FindObjectsOfType<Button>().Single(b=>b.name=="Action.开始游戏");
+                    Require(resume.image.rectTransform.rect.size==start.image.rectTransform.rect.size,"Equal home actions");
+                    Require(resume.GetComponentInChildren<Text>().text.Replace(" ","")=="继续游戏","Continue caption without level");
+                    Click("教程"); Capture("lessons"); Click("Lesson.0"); Click("重播"); Click("下一步"); Click("完成");
+                    Require(Journey.Done==2,"Tutorial leaves the campaign unchanged");
+                    Click(""); Click("开始游戏"); Capture("overwrite"); Click("取消");
+                    Require(Journey.Done==2,"Cancelling overwrite leaves both clears intact");
+                    Click("选择关卡"); Click("1  ✓"); Click("游玩第 1 关");
+                    Next(15);
+                    break;
+                case 15:
+                    var replay=UnityEngine.Object.FindObjectOfType<CarpetGridGame>();
+                    if(!replay || CarpetLevelFlow.IsTransitioning)return;
+                    Require(Journey.Replay && !(bool)Get(replay,"showingGuide"),"Replay bypasses guide");
+                    Click(""); Click("继续游戏");
+                    var replayBoard=replay.GetComponentInChildren<GameHudView>().BoardContent;
+                    var drawReplay=replay.GetType().GetMethod("RenderBoard",Fields);
+                    drawReplay.Invoke(replay,null);
+                    Canvas.ForceUpdateCanvases();
+                    DragFirstLevel(replayBoard,Get(replay,"state"));
+                    drawReplay.Invoke(replay,null);
+                    var nestCell=replayBoard.GetComponentInChildren<GardenNest>().transform.parent;
+                    Require(!nestCell.GetComponentInChildren<GardenSprigs>() &&
+                        !nestCell.GetComponentsInChildren<Image>().Any(i=>i.sprite && i.sprite.name=="Grass"),
+                        "Final tile keeps only the flower under the spirit");
+                    Require(replayBoard.GetComponentsInChildren<GardenSprigs>().Length==4,
+                        "The four preceding tiles retain grass");
+                    Next(16,.4f);
+                    break;
+                case 16:
+                    Require(Journey.Done==2,"Replay does not advance progress");
+                    Click("返回选关"); Next(17);
+                    break;
+                case 17:
+                    if(CarpetLevelFlow.IsTransitioning || UnityEngine.Object.FindObjectOfType<CarpetGridGame>())return;
+                    Require(UnityEngine.Object.FindObjectsOfType<Button>().Any(b=>b.name=="Action.游玩第 1 关"),"Picker selection retained");
+                    Capture("picker");
+                    Click("");
+                    Require(Journey.Save(Journey.Last,4,3,3),"Seed cleared campaign in test slot");
+                    CarpetLevelMenu.RefreshMenuState();
+                    Click("已全部通关");
+                    Require(UnityEngine.Object.FindObjectsOfType<Button>().Any(b=>b.name=="Action.游玩第 13 关"),"Final stage selected");
                     CarpetLevelFlow.EnterEnding();
                     Next(7);
                     break;
@@ -199,7 +272,7 @@ public static class DiamondPlayModeSmoke
                     if (CarpetLevelFlow.IsTransitioning || SceneManager.GetActiveScene().name != CarpetLevelFlow.EndingSceneName) return;
                     Require(UnityEngine.Object.FindObjectOfType<EndingSceneActions>() != null, "Ending scene controller");
                     Require(UnityEngine.Object.FindObjectsOfType<AudioManager>().Length == 1, "Single persistent audio manager");
-                    Finish(true, "Intro → guide unlock → chapter button → level 1 victory → level 2 move/restart → menu → resume level 2 → menu → ending passed.");
+                    Finish(true, "Campaign smoke passed.");
                     break;
             }
         }
@@ -207,6 +280,210 @@ public static class DiamondPlayModeSmoke
         {
             Finish(false, error.ToString());
         }
+    }
+
+    private sealed class BoardMouse : IDisposable
+    {
+        private readonly RectTransform board;
+        private readonly int columns;
+        private readonly StandaloneInputModule module;
+        private readonly BaseInput originalInput;
+        private readonly DiamondSmokePointerInput input;
+        private readonly Action processMouse;
+
+        public BoardMouse(RectTransform board)
+        {
+            Canvas.ForceUpdateCanvases();
+            this.board = board;
+            columns = board.GetComponent<GridLayoutGroup>().constraintCount;
+            module = EventSystem.current.GetComponent<StandaloneInputModule>();
+            processMouse = (Action)Delegate.CreateDelegate(typeof(Action), module,
+                typeof(StandaloneInputModule).GetMethod("ProcessMouseEvent", Fields, null, Type.EmptyTypes, null));
+            originalInput = module.inputOverride;
+            input = module.gameObject.AddComponent<DiamondSmokePointerInput>();
+            module.inputOverride = input;
+        }
+
+        public void Point(int row, int col, bool down = false, bool up = false, float offset = 0)
+        {
+            RectTransform cell = (RectTransform)board.GetChild(row * columns + col);
+            input.position = RectTransformUtility.WorldToScreenPoint(null, cell.TransformPoint(cell.rect.center))
+                + Vector2.right * offset;
+            input.pressed = down;
+            input.released = up;
+            processMouse();
+
+        }
+
+        public void Drag(params (int row, int col)[] path)
+        {
+            for (int i = 0; i < path.Length; i++)
+                Point(path[i].row, path[i].col, down: i == 0, up: i == path.Length - 1);
+        }
+
+        public void Dispose()
+        {
+            module.inputOverride = originalInput;
+            UnityEngine.Object.Destroy(input);
+        }
+    }
+
+    private static void DragFirstLevel(RectTransform board, object state)
+    {
+        using (var mouse = new BoardMouse(board))
+        {
+            object piece = GetCarpet(state, 1);
+            mouse.Point(0, 1, down: true);
+            mouse.Point(0, 1, offset: EventSystem.current.pixelDragThreshold + 1);
+            Require((bool)Get(state, "pointerDown"), "Crossing drag threshold keeps the diamond selected");
+            var otherPointer = new PointerEventData(EventSystem.current) { pointerId = 2, position = Vector2.one };
+            var game = board.GetComponentInParent<CarpetGridGame>();
+            game.OnCellDrag(2, 1, otherPointer);
+            game.OnCellPointerUp(otherPointer);
+            Require((bool)Get(state, "pointerDown") && (int)Get(piece, "row") == 0,
+                "Another pointer cannot redirect or release an active gesture");
+            mouse.Point(1, 1);
+            Require((int)Get(piece, "row") == 1, "Dragging into the next cell moves the diamond");
+            mouse.Point(1, 1, up: true);
+            mouse.Point(2, 1);
+            Require(!(bool)Get(state, "pointerDown") && (int)Get(piece, "row") == 1,
+                "Release stops movement");
+            mouse.Point(1, 1, down: true);
+            mouse.Point(0, 1);
+            Require((int)Get(piece, "row") == 0, "Second drag retracts the path");
+            mouse.Point(3, 1);
+            mouse.Point(3, 1, up: true);
+            Require((int)Get(piece, "row") == 3 && (int)Get(piece, "length") == 1,
+                "A fast three-cell swipe counts every crossed cell before release");
+            mouse.Drag((3, 1), (0, 1));
+            Require((int)Get(piece, "length") == 4, "A swipe sampled only at press and release restores all steps");
+            mouse.Drag((0, 1), (1, 1), (2, 1));
+            Require((int)Get(piece, "row") == 2, "A final cell reported only on release is honored");
+            mouse.Drag((2, 1), (3, 1), (4, 1));
+        }
+    }
+
+    private static void CheckGarden(CarpetGridGame game)
+    {
+        Click(""); Click("继续游戏");
+        game.GetType().GetMethod("RenderBoard",Fields).Invoke(game,null);
+        var board=game.GetComponentInChildren<GameHudView>().BoardContent;
+        var images=board.GetComponentsInChildren<Image>();
+        Require(board.GetComponentsInChildren<SpiritAnimator>().Length==3,"Garden uses animated spirits");
+        Require(FlowPanel.GardenEnabled && images.Count(i=>i.sprite && i.sprite.name=="Spirit")==3,
+            "Garden renders three spirits");
+        Require(images.Count(i=>i.enabled && i.sprite && i.sprite.name=="FlowerNest")==3 &&
+            !images.Any(i=>i.enabled && i.sprite && i.sprite.name=="NestDone"),"Three vacant flower nests");
+        Require(images.Count(i=>i.sprite && i.sprite.name=="Grass")==4,
+            "Garden keeps the existing path after backtracking");
+        Require((int)Get(GetCarpet(Get(game,"state"),1),"length")==5,"Switch preserves moves");
+        Capture("garden");
+    }
+
+    private static void CheckHomeMotion()
+    {
+        var layers=UnityEngine.Object.FindObjectsOfType<Animation>();
+        foreach (var name in new[]{"Moonlight","Far clouds","Twinkle 0","Leaves","Gold glint","Diamond glow","Diamond sparkle"})
+        {
+            var player=layers.First(a=>a.name==name);
+            var clip=player.clip;
+            Require(clip && clip.legacy && clip.length>0 && player.isPlaying,"Playing "+name);
+            var rect=(RectTransform)player.transform;
+            var alpha=player.GetComponent<CanvasGroup>();
+            clip.SampleAnimation(player.gameObject,0);
+            var position=rect.anchorMin;
+            var rotation=rect.localRotation;
+            float light=alpha.alpha;
+            clip.SampleAnimation(player.gameObject,(name=="Twinkle 0" || name=="Diamond sparkle")?.32f:2.9f);
+            Require(position!=rect.anchorMin || Quaternion.Angle(rotation,rect.localRotation)>.1f ||
+                Mathf.Abs(alpha.alpha-light)>.05f,"Animated pose for "+name);
+        }
+        Capture("home-shine");
+    }
+
+    private static void CheckColorSlide(CarpetGridGame game,RectTransform board)
+    {
+        var panel=(ColorProgressPanel)Get(game,"progressPanel");
+        Require(panel.Counter.parent==panel.List.parent,"Combined color summary and list");
+        var blue=(RectTransform)panel.List.Find("Color #4b75d1");
+        var red=(RectTransform)panel.List.Find("Color #e15d5d");
+        float start=blue.anchorMin.y;
+        float top=red.anchorMin.y;
+        Capture("color-before");
+        using(var mouse=new BoardMouse(board))mouse.Drag((0,0),(0,0));
+        var refresh=typeof(CarpetGridGame).GetMethod("UpdateStats",Fields);
+        refresh.Invoke(game,null);
+        var config=(BoardVisualConfig)Get(game,"visualConfig");
+        panel.Tick(config.colorSlideSeconds*.35f);
+        Require(blue.anchorMin.y>start && blue.anchorMin.y<top && red.anchorMin.y<top,
+            "Whole color cards move through intermediate ranks");
+        Capture("color-moving");
+        refresh.Invoke(game,null);
+        panel.Tick(config.colorSlideSeconds);
+        Require(Mathf.Approximately(blue.anchorMin.y,top) && blue.GetComponentInChildren<Text>().text.Contains("蓝"),
+            "Stable color identity after reorder");
+        Capture("color-after");
+        using(var mouse=new BoardMouse(board))mouse.Drag((4,4),(4,4));
+        refresh.Invoke(game,null);
+        panel.Tick(config.colorSlideSeconds*.32f);
+        float middle=blue.anchorMin.y;
+        using(var mouse=new BoardMouse(board))mouse.Drag((0,0),(0,0));
+        refresh.Invoke(game,null);
+        Require(middle<top && Mathf.Approximately(middle,blue.anchorMin.y),"Interrupted slide retains position");
+        panel.Tick(config.colorSlideSeconds);
+        Require(Mathf.Approximately(blue.anchorMin.y,top),"Latest selection wins");
+    }
+
+    private static void CheckLargeBoard(CarpetGridGame game, RectTransform board)
+    {
+        MethodInfo load = typeof(CarpetGridGame).GetMethod("LoadLevel", Fields);
+        var move = (Action<int, int>)Delegate.CreateDelegate(typeof(Action<int, int>), game,
+            typeof(CarpetGridGame).GetMethod("MoveActiveTo", Fields));
+        var render = (Action)Delegate.CreateDelegate(typeof(Action), game,
+            typeof(CarpetGridGame).GetMethod("RenderBoard", Fields));
+        load.Invoke(game, new object[] { 13 });
+        Capture("board13");
+        Transform[] cells = board.Cast<Transform>().ToArray();
+        Transform[] pieces = board.GetComponentsInChildren<CarpetPieceMotion>().Select(p => p.transform).ToArray();
+        Require(cells.Length == 225 && pieces.Length == 11, "Level 13 has 225 cells and 11 diamonds");
+        object state = Get(game, "state");
+        Set(state, "activeId", 1);
+        Set(state, "dragging", true);
+        long probeStart = GC.GetAllocatedBytesForCurrentThread();
+        byte[] probe = new byte[4096];
+        bool allocationCounterAvailable = GC.GetAllocatedBytesForCurrentThread() - probeStart >= probe.Length;
+        GC.KeepAlive(probe);
+        double[] elapsed = new double[12];
+        long[] allocations = new long[12];
+        var timer = new System.Diagnostics.Stopwatch();
+        for (int i = 0; i < elapsed.Length + 2; i++)
+        {
+            bool forward = i % 2 == 0;
+            long before = GC.GetAllocatedBytesForCurrentThread();
+            timer.Restart();
+            move(10, forward ? 4 : 3);
+            render();
+            timer.Stop();
+            if (i >= 2)
+            {
+                allocations[i - 2] = GC.GetAllocatedBytesForCurrentThread() - before;
+                elapsed[i - 2] = timer.Elapsed.TotalMilliseconds;
+            }
+            for (int id = 1; id <= 3; id++)
+            {
+                object carpet = GetCarpet(state, id);
+                if ((int)Get(carpet, "col") != id + (forward ? 3 : 2) ||
+                    (int)Get(carpet, "length") != (forward ? 4 : 5))
+                    throw new InvalidOperationException("Level 13 group move/retraction failed");
+            }
+        }
+        Array.Sort(elapsed);
+        Array.Sort(allocations);
+        string memory = allocationCounterAvailable ? $"{(allocations[5] + allocations[6]) / 2} managed bytes" : "allocation counter unavailable";
+        Debug.Log($"Level 13 move + render, 12 samples: median {(elapsed[5] + elapsed[6]) / 2:F2} ms, {memory}");
+        Require(cells.SequenceEqual(board.Cast<Transform>()) && pieces.All(piece => piece && piece.IsChildOf(board)),
+            "Group moves and retractions preserve every board cell and diamond instance");
+        load.Invoke(game, new object[] { 1 });
     }
 
     private static object Get(object value, string name) => value.GetType().GetField(name, Fields).GetValue(value);
@@ -218,7 +495,7 @@ public static class DiamondPlayModeSmoke
     private static void Finish(bool passed, string detail)
     {
         if (!string.IsNullOrEmpty(SessionState.GetString(Result, ""))) return;
-        SessionState.SetString(Result, JsonUtility.ToJson(new Report { passed = passed, detail = detail, checks = new[] { "native view bindings and fonts", "initial guide unlock", "chapter button entry", "level loading", "movement and victory", "chapter progress", "restart restores board and preserves progress", "chapter resume", "additive unload", "ending", "audio lifecycle" } }, true));
+        SessionState.SetString(Result, JsonUtility.ToJson(new Report { passed = passed, detail = detail, checks = new[] { "home", "home animation", "settings", "language", "direct start", "guide skip", "15x15 board", "color slide", "drag", "settlement", "gesture undo", "restart", "exit", "continue", "second clear", "tutorial", "cancel overwrite", "replay", "picker", "cleared campaign", "ending", "audio" } }, true));
         if (EditorApplication.isPlaying) EditorApplication.isPlaying = false;
         else Complete();
     }
@@ -235,6 +512,8 @@ public static class DiamondPlayModeSmoke
 
     private static void Complete()
     {
+        Journey.TestPath=null;
+        if(File.Exists(TestPath))File.Delete(TestPath);
         Prefs prefs = JsonUtility.FromJson<Prefs>(SessionState.GetString(Snapshot, "{}"));
         if (prefs != null) foreach (Entry entry in prefs.entries)
         {
@@ -248,10 +527,15 @@ public static class DiamondPlayModeSmoke
         File.WriteAllText("Logs/Validation/play-smoke.json", result);
         Report report = JsonUtility.FromJson<Report>(result);
         Debug.Log("DIAMOND PLAY SMOKE: " + result);
-        EditorApplication.Exit(report.passed ? 0 : 1);
+        if (Application.isBatchMode) EditorApplication.Exit(report.passed ? 0 : 1);
+        else
+        {
+            string path = SessionState.GetString(PreviousScene, "");
+            if (File.Exists(path)) EditorApplication.delayCall += () => EditorSceneManager.OpenScene(path);
+        }
     }
 
-    private static void Capture(string name)
+    private static void Capture(string name, int width = 540, int height = 960)
     {
         Canvas[] canvases = UnityEngine.Object.FindObjectsOfType<Canvas>().Where(canvas => canvas.isRootCanvas).ToArray();
         GameObject host = new GameObject("Validation Preview Camera");
@@ -260,7 +544,7 @@ public static class DiamondPlayModeSmoke
         camera.backgroundColor = Color.black;
         camera.transform.position = new Vector3(0, 0, -10);
         camera.orthographic = true;
-        RenderTexture texture = new RenderTexture(540, 960, 24);
+        RenderTexture texture = new RenderTexture(width, height, 24);
         camera.targetTexture = texture;
         RenderTexture previous = RenderTexture.active;
         var modes = canvases.Select(canvas => canvas.renderMode).ToArray();
@@ -273,8 +557,8 @@ public static class DiamondPlayModeSmoke
             Canvas.ForceUpdateCanvases();
             camera.Render();
             RenderTexture.active = texture;
-            image = new Texture2D(540, 960, TextureFormat.RGB24, false);
-            image.ReadPixels(new Rect(0, 0, 540, 960), 0, 0);
+            image = new Texture2D(width, height, TextureFormat.RGB24, false);
+            image.ReadPixels(new Rect(0, 0, width, height), 0, 0);
             image.Apply();
             Directory.CreateDirectory("Logs/Validation");
             File.WriteAllBytes("Logs/Validation/" + name + ".png", image.EncodeToPNG());

@@ -66,10 +66,9 @@ public sealed partial class CarpetGridGame
     public Color sceneBackgroundColor = new Color(0.96f, 0.94f, 0.90f, 1f);
     public Color boardBackgroundColor = new Color(0.93f, 0.90f, 0.86f, 1f);
     public Color emptyCellColor = new Color(1f, 0.99f, 0.97f, 1f);
-    private readonly Dictionary<int, CarpetMotion> pendingMotions = new Dictionary<int, CarpetMotion>();
+    private readonly Dictionary<int, float> pendingMoveDurations = new Dictionary<int, float>();
     private readonly Dictionary<int, DiamondAnimationTrigger> pendingDiamondAnimations = new Dictionary<int, DiamondAnimationTrigger>();
-    private readonly Dictionary<string, float> pendingPathReveals = new Dictionary<string, float>();
-    private readonly Dictionary<string, float> activePathDiamondAnimations = new Dictionary<string, float>();
+    private readonly Dictionary<(int, int, int), float> pendingPathAnimations = new Dictionary<(int, int, int), float>();
     private bool renderQueued;
     private void BuildUi()
     {
@@ -140,7 +139,9 @@ public sealed partial class CarpetGridGame
         boardContent = view.BoardContent;
         levelTitleDigits = view.LevelDigits;
         currentLevelText = view.FallbackTitle;
-        playBoardFrameSize = view.BoardFrame.sizeDelta;
+        view.UseJourneyLayout();
+        journeyBoard=view.BoardFrame;
+        FitJourneyBoard();
         ApplyRootBackground();
         return true;
     }
@@ -148,6 +149,7 @@ public sealed partial class CarpetGridGame
     private void Render()
     {
         RenderHeader();
+        UpdateStats();
         RenderBoard();
     }
 
@@ -167,14 +169,6 @@ public sealed partial class CarpetGridGame
         Render();
     }
 
-    private sealed class CarpetMotion
-    {
-        public int fromRow;
-        public int fromCol;
-        public int toRow;
-        public int toCol;
-        public float duration;
-    }
     private enum DiamondAnimationTrigger
     {
         None,

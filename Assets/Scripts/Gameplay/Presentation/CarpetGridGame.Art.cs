@@ -10,35 +10,31 @@ using UnityEngine.UI;
 // Art configuration and asset loading. Empty JSON fields preserve Unity asset overrides.
 public sealed partial class CarpetGridGame
 {
+    private GameArtConfig gameArtConfig;
+    private bool artConfigLoaded;
+
     private void ApplyGameArtConfig(int requestedLevel)
     {
         ApplyBoardVisualConfig();
-
-        string path = Path.Combine(Application.streamingAssetsPath, GameArtConfigPath);
-        if (!File.Exists(path))
+        if (!artConfigLoaded)
         {
-            return;
-        }
-
-        try
-        {
-            GameArtConfig config = JsonUtility.FromJson<GameArtConfig>(File.ReadAllText(path));
-            if (config == null)
+            artConfigLoaded = true;
+            string path = Path.Combine(Application.streamingAssetsPath, GameArtConfigPath);
+            try
             {
-                return;
+                if (File.Exists(path))
+                    gameArtConfig = JsonUtility.FromJson<GameArtConfig>(File.ReadAllText(path));
             }
-
-            ApplyBaseArtConfig(config);
-            GameArtChapterConfig chapterConfig = ResolveChapterArtConfig(config, requestedLevel);
-            if (chapterConfig != null)
+            catch (Exception exception)
             {
-                ApplyChapterArtConfig(chapterConfig);
+                Debug.LogWarning("Failed to read game art config: " + exception.Message);
             }
         }
-        catch (Exception exception)
-        {
-            Debug.LogWarning("Failed to read game art config: " + exception.Message);
-        }
+        if (gameArtConfig == null) return;
+
+        ApplyBaseArtConfig(gameArtConfig);
+        GameArtChapterConfig chapter = ResolveChapterArtConfig(gameArtConfig, requestedLevel);
+        if (chapter != null) ApplyChapterArtConfig(chapter);
     }
 
     private void ApplyBaseArtConfig(GameArtConfig config)
@@ -140,20 +136,14 @@ public sealed partial class CarpetGridGame
             return null;
         }
 
-        int requestedChapter = CarpetLevelFlow.RequestedButtonIndex;
+        int requestedChapter = CarpetLevelMenu.FindChapterForLevel(requestedLevel);
+        if (requestedChapter < 0) requestedChapter = CarpetLevelFlow.RequestedButtonIndex;
         if (requestedChapter >= 0)
         {
-            GameArtChapterConfig oneBased = config.chapters.FirstOrDefault(c => c != null && c.chapterIndex == requestedChapter + 1);
-            if (oneBased != null)
-            {
-                return oneBased;
-            }
-
-            GameArtChapterConfig zeroBased = config.chapters.FirstOrDefault(c => c != null && c.chapterIndex == requestedChapter);
-            if (zeroBased != null)
-            {
-                return zeroBased;
-            }
+            bool legacyZeroBased = config.chapters.Any(c => c != null && c.chapterIndex == 0);
+            int index = legacyZeroBased ? requestedChapter : requestedChapter + 1;
+            GameArtChapterConfig chapter = config.chapters.FirstOrDefault(c => c != null && c.chapterIndex == index);
+            if (chapter != null) return chapter;
         }
 
         if (requestedLevel > 0)

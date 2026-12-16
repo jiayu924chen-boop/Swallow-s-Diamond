@@ -47,7 +47,7 @@ public sealed partial class CarpetGridGame
         }
 
         ResetRuntimeFlags();
-        PaintCarpetStarts();
+        Rules.PaintStarts();
         SetToast("");
         RequestRender();
     }
@@ -152,7 +152,7 @@ public sealed partial class CarpetGridGame
         int editLength = Mathf.Clamp(ReadInt(lengthInput, 1), 0, 99);
         if (state.editTool == EditTool.Carpet)
         {
-            if (CarpetAt(row, col, 0) != null)
+            if (Rules.CarpetAt(row, col, 0) != null)
             {
                 SetToast("目标格已有地毯。");
                 return;
@@ -180,7 +180,7 @@ public sealed partial class CarpetGridGame
         Carpet target = GetEditableCarpetForColor(color);
         if (target == null)
         {
-            if (CarpetAt(row, col, 0) != null)
+            if (Rules.CarpetAt(row, col, 0) != null)
             {
                 SetToast("目标格已有地毯。");
                 return;
@@ -252,7 +252,7 @@ public sealed partial class CarpetGridGame
         {
             int nextRow = field == "row" ? Mathf.Clamp(value, 1, state.rows) - 1 : carpet.row;
             int nextCol = field == "col" ? Mathf.Clamp(value, 1, state.cols) - 1 : carpet.col;
-            Carpet occupant = CarpetAt(nextRow, nextCol, carpet.id);
+            Carpet occupant = Rules.CarpetAt(nextRow, nextCol, carpet.id);
             if (occupant != null)
             {
                 SetToast("该格已有地毯 #" + occupant.id + "。");

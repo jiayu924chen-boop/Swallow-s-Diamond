@@ -1,6 +1,6 @@
 # 开发交接与维护约定
 
-更新：2026-10-19 · Unity 2022.3.62f2
+更新：2026-12-14 · Unity 2022.3.62f2
 
 本文描述当前实现及维护入口。快速启动见 [README_UNITY.md](README_UNITY.md)。保留原玩法和存档兼容是此次拆分的前提；类名中的 `Carpet` 沿用原型命名，画面表现为钻石。
 
@@ -8,12 +8,10 @@
 
 四个构建场景为 `Assets/Scenes/Intro.unity`、`LevelSelectMenu.unity`、`Main.unity`、`ENDING.unity`。
 
-- Intro 创建控制器，实例化开场 Prefab，推进剧情与视频，然后进入菜单。
-- 菜单固定五个章节入口：`1–3 / 4–6 / 7–9 / 10–12 / 13`，实际映射读取 `Assets/StreamingAssets/Menu/menu_config.json`。
-- `CarpetLevelFlow.StartLevel(buttonIndex, level)` 记录请求，Additive 加载 Main 并隐藏菜单根对象；菜单保持已加载。
-- Main 消费请求并加载关卡。章内胜利后，在同一玩法场景加载下一关；章节结束时卸载 Main，恢复菜单并刷新章节状态。
-- 开场引导完成后开放第一章；后续章节按进度解锁。第四章结束后的雕像动画、对话是第五章的解锁步骤；第五章结束后的燕子动画再进入 ENDING。
-- HUD“重开”重新载入当前关，不清章节进度。菜单与结尾的完整重置调用 `ResetGameAndReturnToIntro()`。
+- Intro 首次启动展示标题和加载条，随后进入主菜单。新游戏经覆盖确认后播放故事，进入第 1 关。继续游戏读取当前主线关卡，已完成的关卡可回玩。
+- 菜单配置保留五章映射。Main 叠加加载，主线在结算页选择下一关，返回时恢复常驻菜单。第 13 关结算提供选关或主页。旧版章节演出与 ENDING 场景保留。
+- `Journey` 在 persistentDataPath 的 diamond-v1.save 中保存连续进度和引导状态。没有该文件时读取旧版连续章节记录。新游戏重置进度并保留设置。回玩与独立教程不推进主线。
+- 主题与维护方式见 [README_UNITY.md](README_UNITY.md)。测试入口为 Tools → Swallow Diamond → Validate Campaign。
 
 场景入口目前仍使用 `RuntimeInitializeOnLoadMethod` 与场景回调兜底创建，不是所有控制器都手工放在 Scene 中。排查重复对象时，先检查入口、持久音频和 EventSystem。
 
@@ -21,7 +19,8 @@
 
 | 目录 / 文件 | 职责及约束 |
 | --- | --- |
-| `Assets/Scripts/Gameplay/CarpetGridGame.cs` | 入口、拖动输入、关卡生命周期、结果提示与流程编排；调用规则和数据服务 |
+| `Assets/Scripts/Gameplay/CarpetGridGame.cs` | 入口、关卡生命周期、移动结果与流程编排，调用规则和数据服务 |
+| `Gameplay/CarpetGridGame.Input.cs` | 跟踪发起手势的指针，逐格处理快速划动、松手落点及回拖，失焦或暂停时结束手势 |
 | `Gameplay/Domain/BoardState.cs` | 格子、钻石、历史与移动计划数据；不保存 GameObject 或 UI 引用 |
 | `Gameplay/Domain/CarpetMoveResolver.cs` | `CanMoveCarpetTo`、`PlanGroupMove`、`ApplyMove`、`IsVictory`；只评估与更新状态，不播放声音或动画 |
 | `Gameplay/Data/LevelData.cs` | JSON 数据契约；字段名保持原格式 |
@@ -91,6 +90,10 @@
 
 `Assets/Resources/Config/BoardVisualConfig.asset` 提供格子图、背景、角标、高光、移动/撤回/落下/胜利时长、选中缩放和移动曲线。加载顺序为该资产 → `StreamingAssets/Art/game_art_config.json` 全局字段 → 章节字段；JSON 的非空图片与有效颜色继续覆盖前面的值，空图片字段不会清空 Unity 引用。希望完全由资产管理某项图片时，先清空对应 JSON 覆盖字段。
 
+章节关卡归属由菜单配置维护。美术配置使用从 1 开始的 `chapterIndex`，在一次 Main 场景中解析一次。修改关卡归属后运行 `Tools/verify_project.py`，它会检查重复关卡、遗漏的章节美术和旧版美术关卡列表的一致性。
+
+运行中的棋盘保留格子、目标角标和钻石节点。第 13 关的 Play Mode 检查覆盖三颗同组钻石连续移动与撤回，并核对 225 个格子及 11 颗钻石的实例保持稳定。菜单角色以 Prefab 的 Animator 为先；兼容配置 `triggerSequences` 中每项 `image` 对应一张图，`ticks` 乘以 `triggerFrameSeconds` 即该图的停留时间。
+
 `Assets/Resources/Config/UiAnimationConfig.asset` 直接引用按钮控制器和解锁指针 Prefab。原生动画分别放在：
 
 | 位置 | 修改内容 |
@@ -140,13 +143,17 @@ Animator 的 `Pressed`、`down`、`target` 等参数/状态和动画完成回调
 
 ## 6. 当前边界与下一步
 
+2026-10-27 新增 Unity 独立关卡工坊：`Assets/Editor/LevelTools` 中的 `DiamondLevelEditorWindow`（原生 EditorWindow）、`DiamondLevelEditorFiles`（校验与 JSON 文件）、`DiamondLevelEditorSession`（规则沙盒）和 `DiamondLevelEditorChecks`。所有代码只在 Editor 程序集中编译；运行时规则与主流程代码没有改动。
+
+编辑窗口的草稿和测试 BoardState 完全分开。沙盒使用正式 `LevelStateMapper.ApplyTo` 与 `CarpetMoveResolver`，与正式游戏共用 `CarpetMoveResolver.PaintStarts` 处理起点铺色和重叠顺序。整组动作撤销使用完整单步快照（颜色、owner、firstOwner、钻石位置、剩余步数与借道历史）；JSON 导出始终来自草稿。它不加载场景、不调用音频/章节服务、不修改 PlayerPrefs，胜利也不自动推关。编辑布局自动备份在被忽略的 Library 目录，正式保存仍仅维护 Resources/Data/Levels。窗口中的试玩是规则验收，不能代替正式 Game 视图的画面/动画/输入与完整 Play Mode 流程验收。
+
 - 这是渐进拆分。玩法的规则、数据服务已独立；菜单进度仍与 `CarpetLevelMenu` 的静态状态、第五章门控耦合，partial 之间仍共享字段。
 - HUD 和 Intro 缺资源/绑定时仍有 runtime 布局兼容分支；`LegacyLayout`、`UiFactory` 和菜单旧帧播放器仍存在。兼容路径不是美术的日常编辑入口，缺失绑定应修复资源，不能把 fallback 当作验收通过。
 - 棋盘格、路径和棋子仍按状态动态创建。当前刷新会重建棋盘子对象，未实现池化或差量更新；99×99 只是数据允许上限，不代表该规模已有性能保证。每关最多 99 个钻石。
 - 无自定义格子图时使用烘焙的 16×16 变体图集；超过该范围按行列取模平铺，不能保证超大棋盘纹理延续原逐格程序纹理的连续性。需要更大连续纹理时，由美术提供替换图集并更新 BoardVisualConfig。
 - 移动位移仍按目标格计算并在脚本中插值，但曲线、时长可在 BoardVisualConfig 调整；菜单部分呼吸、帧切换和 Intro 过渡仍由旧脚本驱动，并未全部改成 AnimationClip。
 - 菜单固定五章。增加章节需要同时调整数量、配置、绑定、演出门控和存档迁移；不能只增加 JSON 一项。
-- 当前“声音”开关共同控制 BGM 和 SFX；独立音效、震动开关的存储仍保留，尚未分别驱动音效输出和设备震动。
+- 音乐和音效分别读取 sound 与 sfx 偏好。移动设备通关震动读取 vibration。语言使用 diamond-language。
 - 原开场 Logo 素材 RGB 全为黑色，在现有黑背景下不可见；本轮保留了原素材，后续由美术在 Intro Prefab 中调整素材或背景。工程未附带中文字体资产，开场未指定字体时延续系统字体兜底；正式发布应指定项目字体。
 - StreamingAssets JSON 当前使用文件系统同步读取；若未来发布到 Android 或 WebGL，需要增加对应的异步读取实现。
 

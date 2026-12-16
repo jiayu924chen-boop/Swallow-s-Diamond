@@ -259,8 +259,9 @@ public sealed class AudioManager : MonoBehaviour
 
         if (sfxAudio != null)
         {
-            sfxAudio.volume = soundEnabled ? DefaultSfxVolume : 0f;
-            sfxAudio.mute = !soundEnabled;
+            bool effects = PlayerPrefs.GetInt("carpet-setting-sfx",1)!=0;
+            sfxAudio.volume = effects ? DefaultSfxVolume : 0f;
+            sfxAudio.mute = !effects;
         }
     }
 

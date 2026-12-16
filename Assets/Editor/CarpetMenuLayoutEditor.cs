@@ -3,6 +3,7 @@ using System.IO;
 using System.Linq;
 using System.Text;
 using UnityEditor;
+using MenuDecorationConfig = CarpetLevelMenu.MenuDecorationConfig;
 using UnityEngine;
 
 public sealed class CarpetMenuLayoutEditor : EditorWindow
@@ -613,27 +614,6 @@ public sealed class CarpetMenuLayoutEditor : EditorWindow
         public Vector2 position;
         public Vector2 size;
         public float rotation;
-    }
-
-    [Serializable]
-    private sealed class MenuDecorationConfig
-    {
-        public string id = "";
-        public string image = "";
-        public Vector2 position;
-        public Vector2 size = Vector2.zero;
-        public float rotation;
-        public string color = "#ffffff";
-        public bool shadow;
-        public Vector2 shadowOffset = Vector2.zero;
-        public Vector2 shadowScale = Vector2.one;
-        public string shadowColor = "#1a121466";
-        public string[] animationFrames = Array.Empty<string>();
-        public float[] animationDurations = Array.Empty<float>();
-        public float breathAmplitude = 6f;
-        public float breathScale = 0.018f;
-        public float breathSeconds = 2.8f;
-        public float frameFadeSeconds = 0.08f;
     }
 
     [Serializable]

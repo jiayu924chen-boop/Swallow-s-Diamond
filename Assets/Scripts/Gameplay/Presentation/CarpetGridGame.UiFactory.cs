@@ -353,7 +353,7 @@ public sealed partial class CarpetGridGame
             {
                 child.SetActive(false);
                 child.transform.SetParent(null, false);
-                Destroy(child, 1f);
+                Destroy(child);
             }
             else
             {
@@ -374,16 +374,5 @@ public sealed partial class CarpetGridGame
             return color;
         }
         return Color.white;
-    }
-
-    private static Color Tint(Color color, float amount)
-    {
-        return Color.Lerp(color, Color.white, 1f - amount);
-    }
-
-    private static Color ReadablePathColor(Color baseColor)
-    {
-        float luminance = baseColor.r * 0.299f + baseColor.g * 0.587f + baseColor.b * 0.114f;
-        return luminance > 0.58f ? Color.black : Color.white;
     }
 }

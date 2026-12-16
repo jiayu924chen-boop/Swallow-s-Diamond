@@ -10,13 +10,36 @@ namespace Diamond.Gameplay
         private readonly BoardState state;
         public CarpetMoveResolver(BoardState state) { this.state = state ?? throw new ArgumentNullException(nameof(state)); }
 
+        // Paint bottom to top. The top piece is also the first one selected by input.
+        internal static int CompareBottomToTop(Carpet left, Carpet right)
+        {
+            int priority = (left.length > 0).CompareTo(right.length > 0);
+            return priority != 0 ? priority : right.id.CompareTo(left.id);
+        }
+
+        internal void PaintStarts()
+        {
+            List<Carpet> pieces = state.carpets.FindAll(c => c.alive);
+            pieces.Sort(CompareBottomToTop);
+            foreach (Carpet carpet in pieces)
+            {
+                CellData cell = GetCell(carpet.row, carpet.col);
+                if (cell == null) continue;
+                if (cell.firstOwner < 0) cell.firstOwner = carpet.id;
+                cell.color = carpet.color;
+                cell.owner = carpet.id;
+            }
+        }
+
         public GroupMovePlan PlanGroupMove(Carpet carpet, int deltaRow, int deltaCol)
         {
+            if (Math.Abs((long)deltaRow) + Math.Abs((long)deltaCol) != 1)
+                return new GroupMovePlan { message = "只能移动到上下左右相邻格。" };
             List<Carpet> members = GetMoveGroup(carpet);
             HashSet<int> movingIds = new HashSet<int>(members.Select(c => c.id));
             List<MovePlan> plans = members.Select(c => new MovePlan { carpet = c, row = c.row + deltaRow, col = c.col + deltaCol }).ToList();
             HashSet<int> blockedIds = new HashSet<int>();
-            List<string> messages = new List<string>();
+            string firstMessage = "";
             bool changed = true;
             while (changed)
             {
@@ -28,7 +51,7 @@ namespace Diamond.Gameplay
                     if (!info.ok)
                     {
                         blockedIds.Add(plan.carpet.id);
-                        if (!string.IsNullOrEmpty(info.message)) messages.Add(info.message);
+                        if (string.IsNullOrEmpty(firstMessage)) firstMessage = info.message;
                         changed = true;
                     }
                     else plan.moveInfo = info;
@@ -39,14 +62,20 @@ namespace Diamond.Gameplay
                 movable = plans.Where(p => !blockedIds.Contains(p.carpet.id) && p.moveInfo != null)
                     .OrderByDescending(p => p.carpet.row * deltaRow + p.carpet.col * deltaCol).ToList(),
                 blockedCount = blockedIds.Count,
-                message = messages.Count > 0 ? messages[0] : ""
+                message = firstMessage
             };
         }
 
         public bool IsVictory()
         {
-            List<Carpet> playable = state.carpets.Where(c => c.alive).ToList();
-            return playable.Count > 0 && playable.All(c => c.length <= 0 && IsAtAnySameColorTarget(c)) && OccupiesDistinctTargetCells(playable);
+            int count = 0;
+            foreach (Carpet carpet in state.carpets)
+            {
+                if (!carpet.alive) continue;
+                if (carpet.length > 0 || !IsAtAnySameColorTarget(carpet)) return false;
+                count++;
+            }
+            return count > 0 && OccupiesDistinctTargetCells(state.carpets);
         }
 
         public MoveExecution ApplyMove(Carpet carpet, int row, int col, MoveInfo info)
@@ -115,17 +144,19 @@ namespace Diamond.Gameplay
             {
                 return MoveInfo.Blocked("目标格超出棋盘。");
             }
-            if (row == carpet.row && col == carpet.col)
+            if (Math.Abs(row - carpet.row) + Math.Abs(col - carpet.col) != 1)
             {
                 return MoveInfo.Blocked("");
             }
 
-            Carpet occupant = CarpetAt(row, col, carpet.id);
-            bool occupantWillMove = occupant != null && movingIds.Contains(occupant.id) && !blockedIds.Contains(occupant.id);
-            bool hasPassableSameColorEnd = !occupantWillMove && IsPassableSameColorEnd(occupant, carpet);
-            if (occupant != null && !occupantWillMove && !hasPassableSameColorEnd)
+            bool hasPassableSameColorEnd = false;
+            foreach (Carpet occupant in state.carpets)
             {
-                return MoveInfo.Blocked(occupant.color == carpet.color ? "同色地毯尚未铺完，无法穿过。" : "目标格已有异色地毯。");
+                if (!occupant.alive || occupant.id == carpet.id || occupant.row != row || occupant.col != col) continue;
+                if (movingIds.Contains(occupant.id) && !blockedIds.Contains(occupant.id)) continue;
+                if (!IsPassableSameColorEnd(occupant, carpet))
+                    return MoveInfo.Blocked(occupant.color == carpet.color ? "同色钻石尚未走完，无法穿过。" : "目标格已有异色钻石。");
+                hasPassableSameColorEnd = true;
             }
 
             MoveRecord lastMove = carpet.history.Count > 0 ? carpet.history[carpet.history.Count - 1] : null;
@@ -237,11 +268,11 @@ namespace Diamond.Gameplay
 
         internal static bool OccupiesDistinctTargetCells(IEnumerable<Carpet> carpets)
         {
-            HashSet<string> occupiedTargets = new HashSet<string>();
+            var occupiedTargets = new HashSet<(int row, int col)>();
             foreach (Carpet carpet in carpets)
             {
-                string key = carpet.color + "|" + carpet.row + "|" + carpet.col;
-                if (!occupiedTargets.Add(key))
+                if (!carpet.alive) continue;
+                if (!occupiedTargets.Add((carpet.row, carpet.col)))
                 {
                     return false;
                 }
@@ -260,18 +291,14 @@ namespace Diamond.Gameplay
 
         internal Carpet CarpetAt(int row, int col, int exceptId)
         {
-            return state.carpets
-                .Where(c => c.alive && c.id != exceptId && c.row == row && c.col == col)
-                .OrderBy(OverlapSelectionOrder)
-                .ThenBy(c => c.id)
-                .FirstOrDefault();
+            Carpet top = null;
+            foreach (Carpet candidate in state.carpets)
+            {
+                if (!candidate.alive || candidate.id == exceptId || candidate.row != row || candidate.col != col) continue;
+                if (top == null || CompareBottomToTop(candidate, top) > 0) top = candidate;
+            }
+            return top;
         }
-
-        internal static int OverlapSelectionOrder(Carpet carpet)
-        {
-            return carpet != null && carpet.length > 0 ? 0 : 1;
-        }
-
     }
 
     internal sealed class GroupMovePlan

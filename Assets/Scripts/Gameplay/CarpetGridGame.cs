@@ -10,9 +10,6 @@ using Diamond.Gameplay;
 public sealed partial class CarpetGridGame : MonoBehaviour
 {
     private const int LevelCount = 99;
-    private const float DragStartThresholdPixels = 10f;
-    private const float DragRetryInterval = 0.08f;
-
     private readonly string[] palette =
     {
         "#e85d64", "#2a9d8f", "#457b9d", "#f4a261", "#8b6fd8",
@@ -26,6 +23,7 @@ public sealed partial class CarpetGridGame : MonoBehaviour
 
     private readonly GameState state = new GameState();
     private readonly LevelRepository levelRepository = new LevelRepository();
+    private int lastMoveSoundFrame = -1;
     private CarpetMoveResolver rules;
     private CarpetMoveResolver Rules => rules ?? (rules = new CarpetMoveResolver(state));
     private readonly Dictionary<int, LevelData> savedLevels = new Dictionary<int, LevelData>();
@@ -91,42 +89,12 @@ public sealed partial class CarpetGridGame : MonoBehaviour
         LoadLevelDisplaySprites();
         LoadSavedLevels();
         BuildUi();
-        if (savedLevels.ContainsKey(requestedLevel))
-        {
-            if (LoadLevel(requestedLevel))
-            {
-                TryShowGuildPopupForLevel(requestedLevel);
-            }
-        }
-        else
-        {
-            ClearLevelView("Level JSON not found: " + requestedLevel);
-        }
-    }
-
-    private void Update()
-    {
-        UpdatePathRevealTimers();
-
-        if (state.pointerDown && !Input.GetMouseButton(0))
-        {
-            bool won = state.victory;
-            ResetDrag();
-            if (!won)
-            {
-                RequestRender();
-            }
-            return;
-        }
-
-        if (state.pointerDown && state.dragging)
-        {
-            TryMoveTowardHover();
-        }
+        SetupJourney(requestedLevel);
     }
 
     private void LateUpdate()
     {
+        RefreshSafeArea();
         if (!renderQueued || boardContent == null)
         {
             return;
@@ -134,6 +102,7 @@ public sealed partial class CarpetGridGame : MonoBehaviour
 
         renderQueued = false;
         Render();
+        if(showingGuide && !state.pointerDown && !state.victory) ShowStep();
     }
 
     private void ClearLevelView(string message)
@@ -151,14 +120,14 @@ public sealed partial class CarpetGridGame : MonoBehaviour
     {
         int targetLevel = Mathf.Max(1, level);
         if (levelInput != null) levelInput.text = targetLevel.ToString();
-        if (!savedLevels.ContainsKey(targetLevel))
+        if (!savedLevels.TryGetValue(targetLevel, out LevelData data))
         {
             ClearLevelView("关卡 " + targetLevel + " 没有关卡数据。");
             return false;
         }
 
         state.currentLevel = targetLevel;
-        ApplyLevelData(savedLevels[targetLevel]);
+        ApplyLevelData(data);
         SetToast("");
         return true;
     }
@@ -174,14 +143,19 @@ public sealed partial class CarpetGridGame : MonoBehaviour
 
     private void RestartCurrentLevel()
     {
+        if (CarpetLevelFlow.IsTransitioning) return;
         AudioManager.PlaySfx(AudioSfx.UI);
         ResetCurrentLevel();
     }
 
     private void ReturnToMenuFromUi()
     {
+        if (CarpetLevelFlow.IsTransitioning) return;
         AudioManager.PlaySfx(AudioSfx.UI);
-        CarpetLevelFlow.ReturnToMenu();
+        ResetDrag();
+        CancelInvoke(nameof(ReturnToLevelMenu));
+        if (state.victory) CarpetLevelFlow.CompleteActiveLevelAndReturn();
+        else CarpetLevelFlow.ReturnToMenu();
     }
 
     private void TryShowGuildPopupForLevel(int level)
@@ -250,7 +224,7 @@ public sealed partial class CarpetGridGame : MonoBehaviour
         if (lengthInput != null) lengthInput.text = state.carpets.Count > 0 ? state.carpets[0].length.ToString() : "1";
         RebuildEditCarpetMemory();
         ResetRuntimeFlags();
-        PaintCarpetStarts();
+        Rules.PaintStarts();
         RefreshVictory(false);
         Render();
     }
@@ -294,46 +268,16 @@ public sealed partial class CarpetGridGame : MonoBehaviour
         return LevelStateMapper.MakeCells(rows, cols);
     }
 
-    private void PaintCarpetStarts()
-    {
-        foreach (Carpet carpet in state.carpets.Where(c => c.alive).OrderBy(OverlapBottomToTopOrder).ThenByDescending(c => c.id))
-        {
-            CellData cell = GetCell(carpet.row, carpet.col);
-            if (cell == null)
-            {
-                continue;
-            }
-            if (cell.firstOwner < 0)
-            {
-                cell.firstOwner = carpet.id;
-            }
-            cell.color = carpet.color;
-            cell.owner = carpet.id;
-        }
-    }
-
     private void ResetPaintToCarpetPositions(string message)
     {
-        pendingMotions.Clear();
-        pendingDiamondAnimations.Clear();
-        pendingPathReveals.Clear();
-        activePathDiamondAnimations.Clear();
+        ResetRuntimeFlags();
         foreach (CellData cell in state.cells)
         {
             cell.color = "";
             cell.owner = -1;
             cell.firstOwner = -1;
         }
-        foreach (Carpet carpet in state.carpets)
-        {
-            carpet.history.Clear();
-            carpet.steps = 0;
-            carpet.hasMoveDirection = false;
-            carpet.lastDirectionRow = 0;
-            carpet.lastDirectionCol = 0;
-        }
-        PaintCarpetStarts();
-        ResetDrag();
+        Rules.PaintStarts();
         RefreshVictory(false);
         SetToast(message);
         Render();
@@ -341,166 +285,24 @@ public sealed partial class CarpetGridGame : MonoBehaviour
 
     private void ResetRuntimeFlags()
     {
-        state.activeId = 0;
-        state.pointerDown = false;
-        state.dragging = false;
-        state.pressRow = -1;
-        state.pressCol = -1;
-        state.hoverRow = -1;
-        state.hoverCol = -1;
-        state.lastDragTarget = "";
-        state.pressScreenPosition = Vector2.zero;
-        state.nextDragStepTime = 0f;
+        CancelInvoke(nameof(ReturnToLevelMenu));
+        progressPanel?.Reset();
+        ResetColors();
+        history.Clear(); pending=null; selected=null;
+        ResetDrag();
+        renderQueued = false;
         state.victory = false;
-        pendingMotions.Clear();
+        pendingMoveDurations.Clear();
         pendingDiamondAnimations.Clear();
-        pendingPathReveals.Clear();
-        activePathDiamondAnimations.Clear();
+        pendingPathAnimations.Clear();
         foreach (Carpet carpet in state.carpets)
         {
             carpet.history.Clear();
             carpet.steps = 0;
-            carpet.alive = true;
             carpet.hasMoveDirection = false;
             carpet.lastDirectionRow = 0;
             carpet.lastDirectionCol = 0;
         }
-    }
-
-    private void SelectCarpet(int id)
-    {
-        if (state.victory)
-        {
-            return;
-        }
-        Carpet carpet = state.carpets.FirstOrDefault(c => c.id == id && c.alive);
-        if (carpet == null)
-        {
-            return;
-        }
-        state.activeId = id;
-        state.pointerDown = true;
-        state.dragging = false;
-        state.pressRow = carpet.row;
-        state.pressCol = carpet.col;
-        state.hoverRow = carpet.row;
-        state.hoverCol = carpet.col;
-        state.pressScreenPosition = Input.mousePosition;
-        state.nextDragStepTime = 0f;
-        state.lastDragTarget = "";
-        SetToast("");
-        RequestRender();
-    }
-
-    private void ResetDrag()
-    {
-        state.activeId = 0;
-        state.pointerDown = false;
-        state.dragging = false;
-        state.lastDragTarget = "";
-        state.pressRow = -1;
-        state.pressCol = -1;
-        state.hoverRow = -1;
-        state.hoverCol = -1;
-        state.pressScreenPosition = Vector2.zero;
-        state.nextDragStepTime = 0f;
-    }
-
-    public void OnCellPointerDown(int row, int col, PointerEventData eventData)
-    {
-        Carpet carpet = CarpetAt(row, col, 0);
-        if (carpet != null)
-        {
-            SelectCarpet(carpet.id);
-            state.pressScreenPosition = eventData != null ? eventData.position : (Vector2)Input.mousePosition;
-            return;
-        }
-
-        SetToast("Select a carpet, then drag through adjacent cells.");
-    }
-
-    public void OnCellPointerEnter(int row, int col, PointerEventData eventData)
-    {
-        if (!state.pointerDown || !Input.GetMouseButton(0))
-        {
-            return;
-        }
-
-        state.hoverRow = row;
-        state.hoverCol = col;
-
-        if (!state.dragging)
-        {
-            if (row == state.pressRow && col == state.pressCol)
-            {
-                return;
-            }
-            if (!HasDragStarted(eventData))
-            {
-                return;
-            }
-            state.dragging = true;
-            state.nextDragStepTime = 0f;
-        }
-
-        if (state.dragging)
-        {
-            TryMoveTowardHover();
-        }
-    }
-
-    public void OnCellPointerUp()
-    {
-        bool won = state.victory;
-        ResetDrag();
-        if (!won)
-        {
-            RequestRender();
-        }
-    }
-
-    private bool HasDragStarted(PointerEventData eventData)
-    {
-        Vector2 currentPosition = eventData != null ? eventData.position : (Vector2)Input.mousePosition;
-        return Vector2.Distance(currentPosition, state.pressScreenPosition) >= DragStartThresholdPixels;
-    }
-
-    private void TryMoveTowardHover()
-    {
-        Carpet carpet = GetActiveCarpet();
-        if (carpet == null || state.hoverRow < 0 || state.hoverCol < 0 || Time.unscaledTime < state.nextDragStepTime)
-        {
-            return;
-        }
-
-        int rowDelta = state.hoverRow - carpet.row;
-        int colDelta = state.hoverCol - carpet.col;
-        if (rowDelta == 0 && colDelta == 0)
-        {
-            state.lastDragTarget = "";
-            return;
-        }
-
-        int nextRow = carpet.row;
-        int nextCol = carpet.col;
-        if (Mathf.Abs(colDelta) > Mathf.Abs(rowDelta))
-        {
-            nextCol += Math.Sign(colDelta);
-        }
-        else if (rowDelta != 0)
-        {
-            nextRow += Math.Sign(rowDelta);
-        }
-        else
-        {
-            nextCol += Math.Sign(colDelta);
-        }
-
-        int beforeRow = carpet.row;
-        int beforeCol = carpet.col;
-        MoveActiveTo(nextRow, nextCol);
-        bool moved = carpet.row != beforeRow || carpet.col != beforeCol;
-        state.nextDragStepTime = Time.unscaledTime + (moved ? 0f : DragRetryInterval);
     }
 
     private void MoveActiveTo(int row, int col)
@@ -514,130 +316,88 @@ public sealed partial class CarpetGridGame : MonoBehaviour
         {
             return;
         }
-        if (row == carpet.row && col == carpet.col)
-        {
-            state.lastDragTarget = "";
-            return;
-        }
-
-        string targetKey = CellKey(row, col);
-        if (state.lastDragTarget == targetKey)
-        {
-            return;
-        }
-
-        int distance = Mathf.Abs(row - carpet.row) + Mathf.Abs(col - carpet.col);
-        if (distance != 1)
-        {
-            state.lastDragTarget = "";
-            SetToast("只能沿上下左右相邻格移动。");
-            return;
-        }
-
-        state.lastDragTarget = targetKey;
         int deltaRow = row - carpet.row;
         int deltaCol = col - carpet.col;
         GroupMovePlan groupPlan = Rules.PlanGroupMove(carpet, deltaRow, deltaCol);
         List<MovePlan> movable = groupPlan.movable;
 
+        if (gardenBoard && groupPlan.blockedCount>0)
+        {
+            foreach(var member in Rules.GetMoveGroup(carpet))
+                if(!movable.Any(plan=>plan.carpet==member) && pieceVisuals.TryGetValue(member.id,out var blockedPiece))
+                    blockedPiece.animator?.Bump();
+        }
         if (movable.Count == 0)
         {
             SetToast(!string.IsNullOrEmpty(groupPlan.message) ? groupPlan.message : "同组地毯均被阻挡。");
-            RequestRender();
             return;
         }
 
-        List<Carpet> moved = new List<Carpet>();
+        if(pending==null) pending=new GestureRecord();
+        bool hasForwardStep = false;
+        bool hasUndo = false;
         foreach (MovePlan plan in movable)
         {
-            if (ExecuteCarpetMove(plan.carpet, plan.row, plan.col, plan.moveInfo))
-            {
-                moved.Add(plan.carpet);
-            }
+            ExecuteCarpetMove(plan.carpet, plan.row, plan.col, plan.moveInfo);
+            hasForwardStep |= !plan.moveInfo.undo;
+            hasUndo |= plan.moveInfo.undo;
         }
 
-        if (groupPlan.blockedCount > 0 && moved.Count > 0)
+        if (hasForwardStep && lastMoveSoundFrame != Time.frameCount)
         {
-            SetToast("组 " + (carpet.groupId == "" ? "-" : carpet.groupId) + " 中 " + groupPlan.blockedCount + " 块被阻挡，其余已移动。");
+            lastMoveSoundFrame = Time.frameCount;
+            AudioManager.PlaySfx(AudioSfx.Move);
         }
-        else
-        {
-            SetToast(movable.Any(p => p.moveInfo.undo) ? "已撤回一步。" : "");
-        }
-
-        ResolveMovedCarpets(moved);
+        RefreshVictory(true);
+        if (!state.victory && toastText != null)
+            ShowMoveResult(groupPlan, carpet, hasUndo);
         RequestRender();
     }
 
-    private MoveInfo CanMoveCarpetTo(Carpet carpet, int row, int col, HashSet<int> movingIds, HashSet<int> blockedIds)
+    private void ExecuteCarpetMove(Carpet carpet, int row, int col, MoveInfo info)
     {
-        return Rules.CanMoveCarpetTo(carpet, row, col, movingIds, blockedIds);
-    }
-
-    private bool ExecuteCarpetMove(Carpet carpet, int row, int col, MoveInfo info)
-    {
+        pending.Before(state,carpet,row,col,info);
         MoveExecution move = Rules.ApplyMove(carpet, row, col, info);
         if (move.ownershipConflict)
             Debug.LogWarning("Skipped restoring carpet cell because ownership changed during undo: " + carpet.id);
-        if (move.cancelPathReveal) CancelPathReveal(move.fromRow, move.fromCol, carpet.id);
-        if (move.revealPath) QueuePathReveal(row, col, carpet.id);
-        QueueCarpetMotion(carpet.id, move.fromRow, move.fromCol, move.toRow, move.toCol, info.undo ? UndoMoveAnimationDuration : MoveAnimationDuration);
-        if (!info.undo)
-        {
-            AudioManager.PlaySfx(AudioSfx.Move);
-            QueueDiamondAnimation(carpet.id, move.enteredEmptyCell ? DiamondAnimationTrigger.Down : DiamondAnimationTrigger.None);
-        }
-        return true;
+        if (move.cancelPathReveal) pendingPathAnimations.Remove((move.fromRow, move.fromCol, carpet.id));
+        if (move.revealPath) pendingPathAnimations[(row, col, carpet.id)] = Time.unscaledTime;
+        pendingMoveDurations[carpet.id] = info.undo ? UndoMoveAnimationDuration : MoveAnimationDuration;
+        QueueDiamondAnimation(carpet.id, move.enteredEmptyCell ? DiamondAnimationTrigger.Down : DiamondAnimationTrigger.None);
     }
 
-    private void ResolveMovedCarpets(List<Carpet> moved)
+    private void ShowMoveResult(GroupMovePlan group, Carpet active, bool hasUndo)
     {
-        List<Carpet> unique = moved.Distinct().ToList();
-        List<Carpet> completed = new List<Carpet>();
-        List<Carpet> spent = new List<Carpet>();
-
-        foreach (Carpet carpet in unique)
+        int completed = 0;
+        int completedId = 0;
+        bool spent = false;
+        foreach (MovePlan plan in group.movable)
         {
-            if (!carpet.alive || carpet.length > 0)
+            Carpet piece = plan.carpet;
+            if (piece.length > 0) continue;
+            if (Rules.IsAtAnySameColorTarget(piece))
             {
-                continue;
+                completed++;
+                completedId = piece.id;
             }
-            if (IsAtAnySameColorTarget(carpet))
-            {
-                completed.Add(carpet);
-            }
-            else
-            {
-                spent.Add(carpet);
-            }
+            else spent = true;
         }
-
-        RefreshVictory(true);
-        if (state.victory)
-        {
-            return;
-        }
-        if (completed.Count == 1)
-        {
-            SetToast("地毯 #" + completed[0].id + " 已铺到目标，可撤回。");
-        }
-        else if (completed.Count > 1)
-        {
-            SetToast(completed.Count + " 块地毯已铺到目标，可撤回。");
-        }
-        else if (spent.Count > 0)
-        {
-            SetToast("地毯已铺满，可沿路径撤回调整。");
-        }
+        if (completed == 1) SetToast($"钻石 #{completedId} 已到达目标，可撤回。");
+        else if (completed > 1) SetToast($"{completed} 颗钻石已到达目标，可撤回。");
+        else if (spent) SetToast("步数已用完，可沿路径撤回。");
+        else if (group.blockedCount > 0) SetToast($"组 {active.groupId} 中有 {group.blockedCount} 颗钻石被阻挡。");
+        else SetToast(hasUndo ? "已撤回一步。" : "");
     }
 
     private void RefreshVictory(bool announce)
     {
-        List<Carpet> playable = state.carpets.Where(c => c.alive).ToList();
         bool won = Rules.IsVictory();
         if (won && announce && !state.victory)
         {
-            QueueVictoryDiamondAnimations(playable);
+            if(showingGuide)CloseModal();
+            JourneyEvents.Stage("level_complete");
+            if(state.currentLevel==1 && Journey.Step==3 && !Journey.Replay) JourneyEvents.EndTutorial();
+            QueueVictoryDiamondAnimations(state.carpets.Where(c => c.alive));
             AudioManager.PlaySfx(AudioSfx.Win);
             SetToast("胜利！所有地毯都铺到目标了。");
             if (state.mode == GameMode.Play)
@@ -659,100 +419,14 @@ public sealed partial class CarpetGridGame : MonoBehaviour
 
     private void ReturnToLevelMenu()
     {
-        int nextLevel;
-        if (!CarpetLevelFlow.CompleteActiveLevelAndTryGetNextLevel(out nextLevel))
-        {
-            return;
-        }
-
-        ApplyGameArtConfig(nextLevel);
-        ApplyRootBackground();
-        if (LoadLevel(nextLevel))
-        {
-            TryShowGuildPopupForLevel(nextLevel);
-            return;
-        }
-
-        CarpetLevelFlow.ReturnToMenu();
-    }
-
-    private List<Carpet> GetMoveGroup(Carpet carpet)
-    {
-        return Rules.GetMoveGroup(carpet);
-    }
-
-    private bool IsBorrowMoveFromOwner(MoveRecord move, int row, int col, int ownerId)
-    {
-        return Rules.IsBorrowMoveFromOwner(move, row, col, ownerId);
-    }
-
-    private Carpet FindBorrowDependency(Carpet ownerCarpet, int row, int col)
-    {
-        return Rules.FindBorrowDependency(ownerCarpet, row, col);
-    }
-
-    private static int GetDependencyOwner(CellData cell)
-    {
-        return CarpetMoveResolver.GetDependencyOwner(cell);
-    }
-
-    private bool IsPassableSameColorEnd(Carpet occupant, Carpet carpet)
-    {
-        return Rules.IsPassableSameColorEnd(occupant, carpet);
-    }
-
-    private bool IsPassColorCell(CellData cell, Carpet carpet)
-    {
-        return Rules.IsPassColorCell(cell, carpet);
-    }
-
-    private bool IsDifferentColorCell(CellData cell, Carpet carpet)
-    {
-        return Rules.IsDifferentColorCell(cell, carpet);
-    }
-
-    private bool IsAtAnySameColorTarget(Carpet carpet)
-    {
-        return Rules.IsAtAnySameColorTarget(carpet);
-    }
-
-    private static bool OccupiesDistinctTargetCells(IEnumerable<Carpet> carpets)
-    {
-        return CarpetMoveResolver.OccupiesDistinctTargetCells(carpets);
+        Settle();
     }
 
     private Carpet GetActiveCarpet()
     {
-        return state.carpets.FirstOrDefault(c => c.id == state.activeId && c.alive);
-    }
-
-    private CellData GetCell(int row, int col)
-    {
-        return Rules.GetCell(row, col);
-    }
-
-    private Carpet CarpetAt(int row, int col, int exceptId)
-    {
-        return Rules.CarpetAt(row, col, exceptId);
-    }
-
-    private List<Carpet> CarpetsAt(int row, int col)
-    {
-        return state.carpets
-            .Where(c => c.alive && c.row == row && c.col == col)
-            .OrderBy(OverlapBottomToTopOrder)
-            .ThenByDescending(c => c.id)
-            .ToList();
-    }
-
-    private static int OverlapSelectionOrder(Carpet carpet)
-    {
-        return CarpetMoveResolver.OverlapSelectionOrder(carpet);
-    }
-
-    private static int OverlapBottomToTopOrder(Carpet carpet)
-    {
-        return carpet != null && carpet.length > 0 ? 1 : 0;
+        foreach (Carpet carpet in state.carpets)
+            if (carpet.id == state.activeId && carpet.alive) return carpet;
+        return null;
     }
 
     private int GetNextCarpetId()
@@ -783,13 +457,6 @@ public sealed partial class CarpetGridGame : MonoBehaviour
         public int activeId;
         public bool pointerDown;
         public bool dragging;
-        public int pressRow = -1;
-        public int pressCol = -1;
-        public int hoverRow = -1;
-        public int hoverCol = -1;
-        public Vector2 pressScreenPosition;
-        public float nextDragStepTime;
-        public string lastDragTarget = "";
         public EditTool editTool = EditTool.Carpet;
         public int editColorIndex;
         public Dictionary<string, int> editLastCarpetByColor = new Dictionary<string, int>();

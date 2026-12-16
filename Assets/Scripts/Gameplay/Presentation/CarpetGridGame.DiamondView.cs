@@ -85,8 +85,8 @@ public sealed partial class CarpetGridGame
             return;
         }
 
-        string key = PathRevealKey(cell.row, cell.col, cell.owner);
-        if (!activePathDiamondAnimations.TryGetValue(key, out float startedAt))
+        var key = (cell.row, cell.col, cell.owner);
+        if (!pendingPathAnimations.TryGetValue(key, out float startedAt))
         {
             return;
         }
@@ -94,7 +94,7 @@ public sealed partial class CarpetGridGame
         float elapsed = Time.unscaledTime - startedAt;
         if (elapsed >= DownAnimationDuration)
         {
-            activePathDiamondAnimations.Remove(key);
+            pendingPathAnimations.Remove(key);
             return;
         }
 
@@ -162,7 +162,7 @@ public sealed partial class CarpetGridGame
 
     private void UpdateDiamondText(Transform root, string textValue)
     {
-        Text text = root.GetComponentsInChildren<Text>(true).FirstOrDefault();
+        Text text = root.GetComponentInChildren<Text>(true);
         if (text == null)
         {
             return;
@@ -206,11 +206,9 @@ public sealed partial class CarpetGridGame
             return false;
         }
 
-        List<Carpet> sameColor = state.carpets
-            .Where(c => c.alive && c.color == carpet.color)
-            .OrderBy(c => c.id)
-            .ToList();
-        return sameColor.Count >= 2 && sameColor[0].id != carpet.id;
+        foreach (Carpet other in state.carpets)
+            if (other.alive && other.color == carpet.color && other.id < carpet.id) return true;
+        return false;
     }
 
     private Vector2Int GetCarpetDirection(Carpet carpet)
@@ -268,102 +266,5 @@ public sealed partial class CarpetGridGame
         }
 
         return null;
-    }
-
-    private void RenderPathOwnership(RectTransform cellRect, CellData cell, float size)
-    {
-        if (cell == null || cell.owner < 0 || string.IsNullOrEmpty(cell.color))
-        {
-            return;
-        }
-        if (IsPathRevealPending(cell))
-        {
-            return;
-        }
-
-        Carpet owner = state.carpets.FirstOrDefault(c => c.id == cell.owner);
-        if (owner == null)
-        {
-            return;
-        }
-
-        Color ownerColor = Hex(owner.color);
-        Vector2Int direction;
-        if (TryGetPathDirection(owner, cell.row, cell.col, out direction))
-        {
-            AddPathArrow(cellRect, direction, ownerColor, size);
-        }
-    }
-
-    private bool TryGetPathDirection(Carpet owner, int row, int col, out Vector2Int direction)
-    {
-        direction = Vector2Int.zero;
-        List<Vector2Int> path = BuildOwnedPath(owner);
-        for (int i = 0; i < path.Count - 1; i++)
-        {
-            Vector2Int current = path[i];
-            Vector2Int next = path[i + 1];
-            if (current.x != row || current.y != col)
-            {
-                continue;
-            }
-
-            Vector2Int delta = next - current;
-            if (Mathf.Abs(delta.x) + Mathf.Abs(delta.y) != 1)
-            {
-                return false;
-            }
-
-            direction = delta;
-            return true;
-        }
-        return false;
-    }
-
-    private List<Vector2Int> BuildOwnedPath(Carpet owner)
-    {
-        List<Vector2Int> path = new List<Vector2Int>();
-        if (owner.history.Count == 0)
-        {
-            path.Add(new Vector2Int(owner.row, owner.col));
-            return path;
-        }
-
-        path.Add(new Vector2Int(owner.history[0].fromRow, owner.history[0].fromCol));
-        foreach (MoveRecord move in owner.history)
-        {
-            if (move.cost <= 0)
-            {
-                continue;
-            }
-
-            Vector2Int next = new Vector2Int(move.toRow, move.toCol);
-            if (path.Count == 0 || path[path.Count - 1] != next)
-            {
-                path.Add(next);
-            }
-        }
-        return path;
-    }
-
-    private void AddPathArrow(RectTransform parent, Vector2Int direction, Color ownerColor, float cellSize)
-    {
-        RectTransform arrow = AddRect("PathArrow", parent);
-        Center(arrow);
-        arrow.sizeDelta = new Vector2(Mathf.Clamp(cellSize * 0.38f, 18f, 26f), Mathf.Clamp(cellSize * 0.38f, 18f, 26f));
-
-        Color arrowColor = ReadablePathColor(ownerColor);
-        arrowColor.a = 0.58f;
-        Text text = AddText(arrow, DirectionSymbol(direction), Mathf.Clamp((int)(cellSize * 0.34f), 16, 22), FontStyle.Bold, arrowColor);
-        text.raycastTarget = false;
-        Fill(text.rectTransform, 0);
-    }
-
-    private static string DirectionSymbol(Vector2Int direction)
-    {
-        if (direction.x < 0) return "↑";
-        if (direction.x > 0) return "↓";
-        if (direction.y < 0) return "←";
-        return "→";
     }
 }

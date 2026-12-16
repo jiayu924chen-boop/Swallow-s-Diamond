@@ -8,7 +8,7 @@
 2. 首次准备原生资源时，在编辑器调用 `DiamondProjectValidation.PrepareAndValidate`；批处理方法见下方。已有 Prefab、贴图和动画不会被重新覆盖，缺失资源及空引用会被补齐。
 3. 打开 `Assets/Scenes/Intro.unity`，进入 Play。
 
-从 Intro 进入章节菜单，再进入关卡。直接运行 Main 且没有关卡请求时，会返回菜单。
+从 Intro 进入主菜单。开始游戏会播放漫画和视频，继续游戏会从当前关初始局面开始。直接运行 Main 且没有关卡请求时，会返回菜单。
 
 当前共五章，配置在 `Assets/StreamingAssets/Menu/menu_config.json`：
 
@@ -20,9 +20,32 @@
 | 四 | 10–12 |
 | 五 | 13 |
 
-Main 以 Additive 方式加载，菜单暂时隐藏并留在内存中。章内胜利后继续下一关；章末返回菜单。第四章后有雕像和对话解锁流程，第五章后有燕子演出并进入 `ENDING`。玩法界面“重开”只重置当前关；菜单“重置游戏”和结尾重置才会清除章节进度。
+Main 以 Additive 方式加载，菜单暂时隐藏并留在内存中。主线通关后可前往下一关或返回主页，第 13 关完成后可选关回玩。重开只重置局面，回玩不改变进度。
+
+## OZ 像素主题
+
+- 在 `Assets/Resources/Config/OzTheme.asset` 调整标题、翡翠城背景、按钮、面板、开关、图标、像素缩放和可选字体。源图位于 `Assets/Resources/Art/Sprites/Oz`。界面采用 uGUI 的九宫格拉伸，Sprite 设为 Point，关闭 Mipmap 和压缩。替换按钮时保留四边切片，阴影在底边内。
+- `BoardVisualConfig.asset` 单独绑定局内底图和格子，五章色调由 `Assets/StreamingAssets/Art/game_art_config.json` 控制。保留原钻石 Prefab、目标角标及动画。更换全局背景时也检查局内底图引用。
+- `FlowPanel` 管理共用控件。主菜单、教程和设置分别在 `CarpetLevelMenu.Journey / Catalog / Settings`。局内控件与聚光提示在 `CarpetGridGame.Journey / Spotlight`。
+- 在单个已保存且无未保存修改的场景，选择 **Tools → Swallow Diamond → Validate Campaign**。会执行规则校验、资源检查及 Play Mode，正常结束后恢复原场景和测试触及的偏好。截图及结果在 `Logs/Validation`，不提交版本库。
 
 ## 常用修改入口
+
+### Unity 内置关卡编辑与独立试玩
+
+打开菜单 **Tools > Swallow Diamond > 关卡编辑器（独立试玩）**。窗口左侧选择正式关卡，中间左棋盘编辑起始布局，右棋盘立即试玩。无需进入 Play Mode，不依赖网页或本地网页服务。
+
+- 用“添加钻石 / 设置起点 / 设置目标”点选左棋盘；右侧编辑步数、颜色、同组编号、借道颜色。左上角坐标为 `(0,0)`。
+- 默认启用“编辑后自动重开试玩”，修改未保存的布局也可立即测试。关闭后可保留右侧进度，对照修改；点击“重开试玩”应用新布局。
+- 点击右棋盘的钻石，再用方向键、WASD、方向按钮或拖过相邻格移动。点击重叠钻石循环选择，也可使用右侧“试玩钻石”列表。
+- 试玩复用 `LevelStateMapper` 与 `CarpetMoveResolver`。支持真实同组联动、借道、路径撤回、步数消耗和胜利条件；胜利后留在窗口，可继续撤回调试。底部显示阻挡原因和动作日志，“颜色归属调试”显示格子的 `owner / firstOwner`，右侧显示最近移动记录。
+- “撤销试玩动作 / 重做试玩动作”恢复整个联动动作的状态，区别于沿路径退回一步。编辑布局使用 Unity 自带 Undo/Redo（Ctrl+Z / Ctrl+Y）；编辑撤销后会重新开始试玩。
+- “保存至游戏目录”写入 `Assets/Resources/Data/Levels/level-NNN.json`，覆盖已有文件会确认；“导出 JSON…”可另存兼容文件。只保存左侧起始布局，右侧试玩结果永不写回布局。
+- 当前草稿在 `Library/DiamondLevelEditor/draft.json` 自动备份，窗口重开或脚本重载后可恢复；Library 备份不进入版本库。清理 Library 会丢失未保存草稿，重要布局请显式保存。
+
+这是 Editor-only 的规则试玩窗口，呈现简洁的调试棋盘；主游戏的场景、美术动画、音频和教学仍在 Game 视图中验收。工具不会进入主游戏流程、不调用 `CarpetLevelFlow`、不写玩家存档，也不自动修改章节映射。
+
+工具验证入口：`Tools > Swallow Diamond > Validate Independent Level Editor`；批处理方法为 `DiamondLevelEditorChecks.RunAll`。验证包括正式关卡 JSON 回读、真实移动/借道/同组阻挡、胜利后撤回、整组撤销重做、布局与进度隔离，以及已有规则和原生资源检查。
 
 | 要调整什么 | 编辑位置 |
 | --- | --- |

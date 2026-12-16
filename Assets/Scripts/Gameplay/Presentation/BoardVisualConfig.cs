@@ -22,6 +22,10 @@ public sealed class BoardVisualConfig : ScriptableObject
     public Sprite targetCornerSprite;
     public Sprite diamondHighlightSprite;
 
+    [Min(0.1f)] public float completionDisplaySeconds = 0.85f;
+
+    [Range(.12f,.6f)] public float colorSlideSeconds = .30f;
+
     [Header("Movement feedback")]
     [Min(0.01f)] public float moveSeconds = 0.18f;
     [Min(0.01f)] public float undoSeconds = 0.09f;

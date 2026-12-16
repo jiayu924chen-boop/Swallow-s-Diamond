@@ -184,6 +184,15 @@ def main() -> int:
             if not isinstance(decoration, dict):
                 fail(f"Menu decoration {index}: expected an object")
                 continue
+            for sequence in decoration.get("triggerSequences") or []:
+                frames = sequence.get("frames") if isinstance(sequence, dict) else None
+                if not isinstance(frames, list) or not frames:
+                    fail(f"Menu decoration {index}: expected a nonempty frame sequence")
+                    continue
+                for frame in frames:
+                    if (not isinstance(frame, dict) or not isinstance(frame.get("image"), str)
+                            or not frame["image"] or type(frame.get("ticks")) is not int or frame["ticks"] < 1):
+                        fail(f"Menu decoration {index}: each frame needs an image and positive tick count")
             for vector in ("position", "size", "shadowOffset", "shadowScale"):
                 value = decoration.get(vector)
                 if not isinstance(value, dict):
@@ -213,6 +222,26 @@ def main() -> int:
             for number in button.get("levels", []):
                 if number not in levels:
                     fail(f"Menu chapter {index + 1}: configured level {number} is absent")
+
+    art = configs.get("Assets/StreamingAssets/Art/game_art_config.json")
+    if isinstance(menu, dict) and isinstance(art, dict):
+        chapters = menu.get("buttons", [])
+        seen_levels = set()
+        for index, button in enumerate(chapters, 1):
+            for number in button.get("levels", []):
+                if number in seen_levels:
+                    fail(f"Menu assigns level {number} more than once (chapter {index})")
+                seen_levels.add(number)
+        art_indices = []
+        for chapter in art.get("chapters", []):
+            index = chapter.get("chapterIndex")
+            art_indices.append(index)
+            if type(index) is not int or not 1 <= index <= len(chapters):
+                fail(f"Invalid art chapterIndex: {index}")
+            elif "levels" in chapter and chapter["levels"] != chapters[index - 1].get("levels"):
+                fail(f"Art chapter {index}: levels must match the menu mapping")
+        if sorted(x for x in art_indices if type(x) is int) != list(range(1, len(chapters) + 1)):
+            fail("Expected one art mapping per menu chapter")
 
     # Check literal Resources calls and resource constants, including digit-frame prefixes.
     for path in sorted(assets.rglob("*.cs")):
@@ -264,7 +293,31 @@ def main() -> int:
         baseline_path = args.baseline if args.baseline.is_absolute() else root / args.baseline
         baseline = json.loads(read(baseline_path))
         baseline_guids = {v["guid"] for v in baseline.values() if v.get("guid")}
-        for guid in sorted(baseline_guids - guid_to_paths.keys()):
+        # Retired duplicate GUIDs are accounted for only if the entire original
+        # sequence still resolves to identical PNG bytes, tick for tick.
+        retired_guids = set()
+        for decoration in (menu or {}).get("decorations", []):
+            for sequence in decoration.get("triggerSequences") or []:
+                frames = sequence.get("frames") or []
+                if not frames or errors:
+                    continue
+                folder = Path(frames[0]["image"]).parent.name
+                old_dir = f"Assets/Resources/Menu/animation/{folder}"
+                old_paths = [k for k in baseline if Path(k).parent.as_posix() == old_dir
+                             and k.endswith(".png") and Path(k).stem.isdigit()]
+                if not old_paths:
+                    continue
+                old_paths.sort(key=lambda k: int(Path(k).stem))
+                actual = []
+                for frame in frames:
+                    png = resource_keys[frame["image"]][0]
+                    actual.extend([hashlib.sha256(png.read_bytes()).hexdigest()] * frame["ticks"])
+                if actual != [baseline[k]["sha256"] for k in old_paths]:
+                    fail(f"{folder}: merged sequence differs from the baseline")
+                    continue
+                retired_guids.update(baseline[k + ".meta"]["guid"] for k in old_paths)
+        counts["duplicate_frame_guids_retired"] = len(retired_guids - guid_to_paths.keys())
+        for guid in sorted(baseline_guids - guid_to_paths.keys() - retired_guids):
             fail(f"Migration lost original GUID {guid}")
         counts["original_guids_preserved"] = len(baseline_guids & guid_to_paths.keys())
         # Level content is a gameplay contract; relocation must not change the bytes.
@@ -290,7 +343,7 @@ def main() -> int:
         f"{counts['build_scenes']} scenes, {counts['scripts']} scripts."
     )
     if args.baseline:
-        print(f"Migration: {counts['original_guids_preserved']} original GUIDs preserved; level bytes checked.")
+        print(f"Migration: {counts['original_guids_preserved']} original GUIDs preserved; {counts['duplicate_frame_guids_retired']} duplicate frame GUIDs retired; level bytes checked.")
     print(f"{'PASS' if not errors else 'FAIL'}: {len(errors)} errors, {len(warnings)} warnings.")
     if args.report_path:
         destination = args.report_path if args.report_path.is_absolute() else root / args.report_path

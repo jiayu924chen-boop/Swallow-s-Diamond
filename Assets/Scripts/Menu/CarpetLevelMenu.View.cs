@@ -421,10 +421,23 @@ public sealed partial class CarpetLevelMenu
         {
             return;
         }
-        if (config.triggerAnimationFolders != null && config.triggerAnimationFolders.Length > 0)
+        if (config.triggerSequences?.Length > 0 || config.triggerAnimationFolders?.Length > 0)
         {
             List<Sprite[]> sequences = new List<Sprite[]>();
-            foreach (string folder in config.triggerAnimationFolders)
+            foreach (MenuFrameSequence sequence in config.triggerSequences ?? Array.Empty<MenuFrameSequence>())
+            {
+                if (sequence?.frames == null) continue;
+                List<Sprite> framesByTick = new List<Sprite>();
+                foreach (MenuFrameRun run in sequence.frames)
+                {
+                    if (run == null) continue;
+                    Sprite sprite = LoadSpriteResource(run.image);
+                    if (sprite == null) continue;
+                    for (int tick = 0; tick < run.ticks; tick++) framesByTick.Add(sprite);
+                }
+                if (framesByTick.Count > 0) sequences.Add(framesByTick.ToArray());
+            }
+            foreach (string folder in config.triggerAnimationFolders ?? Array.Empty<string>())
             {
                 Sprite[] sequence = LoadSpriteSequenceFolder(folder);
                 if (sequence.Length > 0)

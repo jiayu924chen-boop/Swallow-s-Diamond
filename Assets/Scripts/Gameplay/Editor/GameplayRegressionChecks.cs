@@ -15,15 +15,71 @@ public static class GameplayRegressionChecks
     public static void RunAll()
     {
         assertions = 0;
+        AtomicGestures();
+        LessonSamples();
         MoveAndUndoRestoreOwnership();
         BorrowedPathsAndOccupants();
         BorrowDependencyProtectsUndo();
         GroupBlockingConverges();
+        StackedStartsAndAdjacentSteps();
         SameColorTargetsRemainInterchangeable();
         RuntimeStateMappingPreservesLevelContract();
         LevelJsonCompatibility();
         ValidatePackagedLevels();
         Debug.Log("Gameplay regression checks passed (" + assertions + " assertions).");
+    }
+
+    private static void LessonSamples()
+    {
+        for(int topic=0;topic<5;topic++)
+        {
+            var sample=new LessonBoard(topic);
+            var red=sample.board.carpets[0];
+            sample.Advance();
+            Check(red.col==1,"Each demonstration reaches its first waypoint.");
+            if(topic==4)Check(red.length==1 && sample.board.cells[4].owner==2,"Crossing preserves steps and blue paint.");
+            sample.Advance();
+            Check(red.col==(topic==2?0:2),"Second tutorial step follows legal moves.");
+            if(topic==3)Check(sample.board.carpets[1].col==1,"A blocked group member stays in place.");
+            if(topic!=2)Check(new CarpetMoveResolver(sample.board).IsVictory(),"Demonstrated targets match real victory rules.");
+        }
+    }
+
+    private static void AtomicGestures()
+    {
+        var board=Board(2,4);
+        var a=Piece(board,1,0,0,"red",3,"pair");
+        var b=Piece(board,2,1,0,"blue",3,"pair");
+        var rules=new CarpetMoveResolver(board);
+        rules.PaintStarts();
+        var cells=board.cells;
+        var action=new GestureRecord();
+        void Step(int dc)
+        {
+            var plan=rules.PlanGroupMove(a,0,dc);
+            foreach(var p in plan.movable)
+            {
+                action.Before(board,p.carpet,p.row,p.col,p.moveInfo);
+                rules.ApplyMove(p.carpet,p.row,p.col,p.moveInfo);
+            }
+        }
+        Check(!action.Changed(),"A tap creates no undo entry.");
+        Step(1);Step(-1);
+        Check(!action.Changed(),"A round trip with no board change creates no entry.");
+        action.Restore();
+        Check(!a.hasMoveDirection && !b.hasMoveDirection,"Empty gestures restore headings.");
+        action=new GestureRecord();
+        Step(1);Step(1);
+        Check(action.Changed() && a.col==2 && b.col==2,"Grouped drag advances both members twice.");
+        var first=action; action=new GestureRecord();
+        Step(-1);
+        Check(board.cells[2].owner==-1 && a.history.Count==1,"Retraction releases ownership.");
+        action.Restore();
+        Check(a.col==2 && b.col==2 && a.history.Count==2 && b.history.Count==2,"Undo restores both paths.");
+        Check(board.cells[2].owner==1 && board.cells[6].owner==2,"Undo restores both owners.");
+        first.Restore();
+        Check(a.col==0 && b.col==0 && a.length==3 && b.length==3 && a.steps==0,"One undo restores an entire drag.");
+        Check(cells==board.cells && cells[1].firstOwner==-1 && cells[6].color=="","Grid identity and paint restored.");
     }
 
     private static void MoveAndUndoRestoreOwnership()
@@ -100,6 +156,33 @@ public static class GameplayRegressionChecks
         board.cells[2].color = "blue";
         GroupMovePlan cascade = new CarpetMoveResolver(board).PlanGroupMove(first, 0, 1);
         Check(cascade.blockedCount == 2 && cascade.movable.Count == 0, "Group blocking propagates to pieces behind a blocked member.");
+    }
+
+    private static void StackedStartsAndAdjacentSteps()
+    {
+        BoardState board = Board(2, 4);
+        Carpet active = Piece(board, 1, 0, 0, "red", 3, "group");
+        Carpet front = Piece(board, 2, 0, 1, "red", 2, "group");
+        Carpet hidden = Piece(board, 3, 0, 1, "red", 2);
+        Carpet finished = Piece(board, 4, 0, 1, "red", 0);
+        var rules = new CarpetMoveResolver(board);
+        rules.PaintStarts();
+        Check(board.cells[1].firstOwner == finished.id && board.cells[1].owner == front.id,
+            "Stacked starts retain both the base layer and top owner.");
+        Check(rules.CarpetAt(0, 1, 0) == front && rules.CarpetAt(0, 1, front.id) == hidden,
+            "Selection matches rendered order, including the excluded piece.");
+        GroupMovePlan plan = rules.PlanGroupMove(active, 0, 1);
+        Check(plan.movable.Count == 1 && plan.movable[0].carpet == front,
+            "Moving the top piece cannot bypass an unfinished piece underneath.");
+        Check(rules.PlanGroupMove(active, 0, 2).movable.Count == 0 && !Evaluate(rules, active, 1, 1).ok,
+            "Long and diagonal input must pass through individual adjacent steps.");
+        hidden.alive = false;
+        Check(rules.PlanGroupMove(active, 0, 1).movable.Count == 2,
+            "Completed same-color pieces still permit passage when the top piece leaves.");
+        BoardState overlap = Board(1, 1);
+        Piece(overlap, 1, 0, 0, "red", 0);
+        Piece(overlap, 2, 0, 0, "blue", 0);
+        Check(!new CarpetMoveResolver(overlap).IsVictory(), "Different colors cannot finish on a single shared cell.");
     }
 
     private static void SameColorTargetsRemainInterchangeable()

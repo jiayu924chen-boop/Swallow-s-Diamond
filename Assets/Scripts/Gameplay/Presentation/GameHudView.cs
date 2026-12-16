@@ -20,6 +20,14 @@ public sealed class GameHudView : MonoBehaviour
     private UnityAction backAction;
     private UnityAction restartAction;
 
+    public void UseJourneyLayout()
+    {
+        backButton.gameObject.SetActive(false);
+        restartButton.gameObject.SetActive(false);
+        levelWord.gameObject.SetActive(false);
+        levelDigits.gameObject.SetActive(false);
+        if(fallbackTitle) fallbackTitle.gameObject.SetActive(false);
+    }
     public Image Background => background;
     public RectTransform BoardFrame => boardFrame;
     public RectTransform BoardContent => boardContent;
