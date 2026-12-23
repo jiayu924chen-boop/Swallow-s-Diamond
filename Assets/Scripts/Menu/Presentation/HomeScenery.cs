@@ -35,13 +35,13 @@ internal static class HomeScenery
     public static void Build(FlowPanel page,RectTransform background)
     {
         var skin=Skin;
-        Layer(background,"Forest shade",skin.EdgeLight,0,0,1,1,new Color32(3,18,42,106));
-        Layer(background,"Road sunlight",skin.Halo,.07f,.68f,.86f,.43f,new Color32(255,209,70,42));
-        var moon=Layer(background,"Moonlight",skin.Halo,.626f,-.059f,.41f,.23f,new Color32(255,228,123,175));
+        Layer(background,"Forest shade",skin.EdgeLight,0,0,1,1,new Color32(24,9,40,38));
+        Layer(background,"Road sunlight",skin.Halo,.07f,.68f,.86f,.43f,new Color32(255,145,126,12));
+        var moon=Layer(background,"Moonlight",skin.Halo,.626f,-.059f,.41f,.23f,new Color32(255,195,170,64));
         Loop(moon,skin.MoonPulse);
-        Loop(Layer(background,"Far clouds",skin.Cloud,0,.125f,.60f,.092f,new Color32(190,233,255,118)),
+        Loop(Layer(background,"Far clouds",skin.Cloud,0,.125f,.60f,.092f,new Color32(233,194,239,44)),
             skin.CloudDrift,.06f,.77f);
-        Loop(Layer(background,"Valley mist",skin.Cloud,0,.31f,.60f,.094f,new Color32(242,255,238,163)),
+        Loop(Layer(background,"Valley mist",skin.Cloud,0,.31f,.60f,.094f,new Color32(242,184,221,40)),
             skin.CloudDrift,.48f,1.13f);
 
         var random=new System.Random();
@@ -53,20 +53,18 @@ internal static class HomeScenery
         {
             float size=i%3==0?.064f:.041f;
             var star=Layer(background,"Twinkle "+i,skin.Star,stars[i].x-size/2,
-                stars[i].y-size*.28125f,size,size*.5625f,new Color32(255,250,208,255));
+                stars[i].y-size*.28125f,size,size*.5625f,new Color32(255,226,198,110));
             star.preserveAspect=true;
-            var glow=Layer(star.transform,"Bloom",skin.Halo,-.54f,-.54f,2.08f,2.08f,new Color32(255,229,129,116));
+            var glow=Layer(star.transform,"Bloom",skin.Halo,-.54f,-.54f,2.08f,2.08f,new Color32(255,214,159,45));
             glow.transform.SetAsFirstSibling();
             Loop(star,skin.StarGlint,(float)random.NextDouble(),.59f+(float)random.NextDouble()*.82f);
         }
         Branch(background,-.075f,-.035f,.392f,false,.2f,.91f);
         Branch(background,1.05f,-.038f,.235f,true,.66f,1.16f);
-        Branch(background,-.085f,.416f,.275f,false,.7f,.69f);
-        Branch(background,1.09f,.39f,.308f,true,.04f,.81f);
 
-        var shadow=Layer(page.root,"Title cast shadow",skin.Title,.063f,.175f,.884f,.246f,new Color32(0,23,44,123));
+        var shadow=Layer(page.root,"Title cast shadow",skin.Title,.039f,.165f,.932f,.246f,new Color32(0,23,44,123));
         shadow.preserveAspect=true;
-        var logo=Layer(page.root,"Title",skin.Title,.058f,.164f,.884f,.246f,Color.white);
+        var logo=Layer(page.root,"Title",skin.Title,.034f,.154f,.932f,.246f,Color.white);
         logo.preserveAspect=true;
         // Stencil follows the title alpha including letter cutouts and the swallow wings.
         logo.gameObject.AddComponent<Mask>().showMaskGraphic=true;
@@ -88,7 +86,7 @@ internal static class HomeScenery
 
     static void Branch(Transform parent,float x,float y,float w,bool mirror,float phase,float speed)
     {
-        var branch=Layer(parent,"Leaves",Skin.Bough,x,y,w,w*.338f,Color.white);
+        var branch=Layer(parent,"Leaves",Skin.Bough,x,y,w,w*.338f,new Color32(90,66,125,160));
         var r=branch.rectTransform;
         r.pivot=Vector2.up;
         if(mirror)r.localScale=new Vector3(-1,1,1);

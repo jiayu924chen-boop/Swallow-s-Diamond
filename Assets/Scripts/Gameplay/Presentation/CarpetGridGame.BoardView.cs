@@ -74,6 +74,7 @@ public sealed partial class CarpetGridGame
         if (rebuild)
         {
             gardenBoard=garden;
+            selectionRing=null;
             ClearChildren(boardContent);
             pieceVisuals.Clear();
             renderedBoard = boardContent;
@@ -87,6 +88,7 @@ public sealed partial class CarpetGridGame
                 pendingPathAnimations.Clear();
                 boardContent.sizeDelta = new Vector2(300, 200);
                 boardContent.anchoredPosition = Vector2.zero;
+        boardContent.GetComponent<BoardViewportFit>()?.Fit();
                 AddLabel(boardContent, "请选择数字 JSON 关卡", 22, FontStyle.Bold, Hex("#77716a"), 120);
                 return;
             }
@@ -120,7 +122,18 @@ public sealed partial class CarpetGridGame
             if(tile.nest) tile.nest.Sync(tile.docked,Mathf.Max(.22f,MoveAnimationDuration));
         }
 
-        if(gardenBoard)RefreshRoutes(rebuild);
+        if(gardenBoard)
+        {
+            RefreshRoutes(rebuild);
+            if(!selectionRing)
+            {
+                selectionRing=FlowPanel.Icon(cellVisuals[0].rect,FlowPanel.DuskSprite("Selection"),0,0,1,1,Color.white);
+                FlowPanel.DuskFace(selectionRing,"Selection",1080f);
+            }
+            selectionRing.enabled=selected!=null && !state.victory;
+            if(selectionRing.enabled)
+                selectionRing.transform.SetParent(cellVisuals[selected.row*state.cols+selected.col].rect,false);
+        }
         visibleCarpets.Sort(CarpetMoveResolver.CompareBottomToTop);
         foreach (Carpet carpet in visibleCarpets)
             RefreshPiece(carpet, cellVisuals[carpet.row * state.cols + carpet.col], size);
@@ -130,6 +143,7 @@ public sealed partial class CarpetGridGame
         pendingPathAnimations.Clear();
     }
 
+    private Image selectionRing;
     private int routeVersion;
     private void RefreshRoutes(bool rebuild)
     {
@@ -183,10 +197,12 @@ public sealed partial class CarpetGridGame
         grid.padding = new RectOffset(8, 8, 8, 8);
         var backing=boardContent.GetComponent<Image>();
         if(!backing) backing=boardContent.gameObject.AddComponent<Image>();
-        FlowPanel.Slice(backing,OzTheme.Current.Chip,.85f);
+        if(gardenBoard)FlowPanel.DuskFace(backing,"Board",1080f);
+        else FlowPanel.Slice(backing,OzTheme.Current.Chip,.85f);
         backing.raycastTarget=false;
         boardContent.sizeDelta = new Vector2(state.cols * pitch + 20, state.rows * pitch + 20);
         boardContent.anchoredPosition = Vector2.zero;
+        boardContent.GetComponent<BoardViewportFit>()?.Fit();
 
         foreach (CellData cell in state.cells)
         {
@@ -395,7 +411,7 @@ public sealed partial class CarpetGridGame
             float cellGap = 3f;
             float horizontal = (playBoardFrameSize.x - 23f - Mathf.Max(0, state.cols - 1) * cellGap) / state.cols;
             float vertical = (playBoardFrameSize.y - 23f - Mathf.Max(0, state.rows - 1) * cellGap) / state.rows;
-            return Mathf.Clamp(Mathf.Floor(Mathf.Min(horizontal, vertical)), 22f, 160f);
+            return Mathf.Clamp(Mathf.Floor(Mathf.Min(horizontal, vertical)), 1f, 360f);
         }
 
         int longest = Mathf.Max(state.cols, state.rows);

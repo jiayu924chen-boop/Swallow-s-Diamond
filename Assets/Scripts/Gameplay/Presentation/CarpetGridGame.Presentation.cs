@@ -141,6 +141,7 @@ public sealed partial class CarpetGridGame
         currentLevelText = view.FallbackTitle;
         view.UseJourneyLayout();
         journeyBoard=view.BoardFrame;
+        boardContent.gameObject.AddComponent<BoardViewportFit>();
         FitJourneyBoard();
         ApplyRootBackground();
         return true;

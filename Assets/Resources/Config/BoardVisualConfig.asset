@@ -13,8 +13,8 @@ MonoBehaviour:
   m_Name: BoardVisualConfig
   m_EditorClassIdentifier: 
   overrideBackgroundColor: 1
-  backgroundColor: {r: 0.36, g: 0.51, b: 0.54, a: 1}
-  backgroundSprite: {fileID: 21300000, guid: 4b2abcc6799d48a88fe4910460f53ef2, type: 3}
+  backgroundColor: {r: 1, g: 1, b: 1, a: 1}
+  backgroundSprite: {fileID: 21300000, guid: 07c2ed8d2807462b8be60c9af3694ef7, type: 3}
   boardCellSprite: {fileID: 21300000, guid: 5b58639f5abb4842bfc2d3111ac38a92, type: 3}
   overrideCellTint: 1
   cellTint: {r: 1, g: 1, b: 1, a: 1}

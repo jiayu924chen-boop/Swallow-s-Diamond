@@ -177,7 +177,7 @@ internal sealed partial class FlowPanel
         if(close!=null) a.gameObject.AddComponent<Button>().onClick.AddListener(()=>close());
     }
     public static bool GardenEnabled => true;
-    public void Options(Action refresh,float top,float x=.17f,float width=.66f,float gap=.079f,bool poster=false)
+    public void Options(Action refresh,float top,float x=.17f,float width=.66f,float gap=.079f,bool poster=false,bool dusk=false)
     {
         string[] names={"音乐","音效","震动"}, keys={"sound","sfx","vibration"};
         for(int i=0;i<3;i++)
@@ -185,12 +185,19 @@ internal sealed partial class FlowPanel
             string key="carpet-setting-"+keys[i];
             bool on=PlayerPrefs.GetInt(key,1)!=0;
             float y=top+i*gap;
-            var option=Key("",()=>{
+            void Toggle()
+            {
                 bool ok=JourneyText.Preference(key,on?0:1);
                 AudioManager.ApplySavedSetting();
                 refresh();
                 if(!ok)Note("设置保存失败");
-            },y,x,width,gap*.86f);
+            }
+            if(dusk)
+            {
+                DuskOption(names[i],keys[i],on,Toggle,y,gap,x,width);
+                continue;
+            }
+            var option=Key("",Toggle,y,x,width,gap*.86f);
             option.name="Option."+keys[i];
             if(poster)
             {

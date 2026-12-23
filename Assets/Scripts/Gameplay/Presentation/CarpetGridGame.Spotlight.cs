@@ -52,10 +52,10 @@ public sealed partial class CarpetGridGame
         Dim(-1,area.yMin,area.xMin+1,area.height);
         Dim(area.xMax,area.yMin,2-area.xMax,area.height);
         if(blocked)modal.Box(-1,-1,3,3,Color.clear).raycastTarget=true;
-        string[] hints={"左上角显示已完成颜色数与总数。","顶部列出剩余目标，点选精灵可置顶。","左下重开本关，右下撤回整次拖动。",FlowPanel.GardenEnabled?"按住红色精灵，向下拖动种草，直到同色目标。":"按住红钻，向下拖到同色目标。"};
-        float y=step==3?.072f:.345f;
-        modal.Card(.082f,y,.836f,.113f);
-        modal.Label(hints[step],.109f,y+.01f,.782f,.093f,FlowPanel.Ink);
+        string[] hints={"点击顶部已完成，查看所有颜色的进度。","点选精灵，查看它的剩余步数。","左下重开本关，右下撤回整次拖动。",FlowPanel.GardenEnabled?"按住红色精灵，向下拖动种草，直到同色目标。":"按住红钻，向下拖到同色目标。"};
+        float y=step==3?.044f:.345f;
+        FlowPanel.DuskFace(modal.Box(.082f,y,.836f,.113f,Color.white),"Modal",1350f);
+        modal.DuskText(hints[step],.109f,y+.01f,.782f,.093f,18);
         if(step==3)
         {
             var gem=state.carpets[0];
@@ -75,8 +75,8 @@ public sealed partial class CarpetGridGame
             anim.Play("Tap");
             StartCoroutine(HideOnTouch(hand.gameObject));
         }
-        if(step<3)modal.Key("下一步",()=>GuideStep(step+1),.53f,primary:true);
-        modal.Key("跳过引导",()=>{JourneyEvents.EndTutorial("tutorial_skip",step);GuideStep(4);},step==3?.91f:.64f,.29f,.42f,.056f);
+        if(step<3)modal.DuskKey("下一步",()=>GuideStep(step+1),.53f,.17f,.66f,.07f,true);
+        modal.DuskKey("跳过引导",()=>{JourneyEvents.EndTutorial("tutorial_skip",step);GuideStep(4);},step==3?.91f:.64f,.29f,.42f,.056f);
     }
     IEnumerator HideOnTouch(GameObject hand)
     {
@@ -90,14 +90,14 @@ public sealed partial class CarpetGridGame
     {
         modal.Clear(); blocked=true;
         modal.Shade();
-        modal.Card(.07f,.153f,.86f,.706f);
-        modal.Label(bit==4?"同色穿过":bit==1?"同步移动":"异色穿过",.1f,.196f,.8f,.06f,FlowPanel.Ink);
+        FlowPanel.DuskFace(modal.Box(.07f,.153f,.86f,.706f,Color.white),"Modal",1350f);
+        modal.DuskText(bit==4?"同色穿过":bit==1?"同步移动":"异色穿过",.1f,.196f,.8f,.06f,23,TextAnchor.MiddleCenter,true);
         modal.Frame(OzTheme.Current.Night,.14f,.26f,.72f,.32f);
         string tip=bit==4?"按住精灵，沿着头顶同款小花看路线。\n穿过同色伙伴的草地不扣步数。":
             bit==1?"字母相同的精灵是一组。\n拖动一只，同组伙伴会尝试同向移动。":
             "身体颜色对应目标，菱形表示可穿过的颜色。\n红色精灵穿过蓝色草地不扣步数。";
-        modal.Label(tip,.10f,.58f,.80f,.103f,FlowPanel.Ink);
-        modal.Key("跳过引导",()=>DismissMechanic(bit,true),.766f,h:.052f);
+        modal.DuskText(tip,.10f,.58f,.80f,.103f,17);
+        modal.DuskKey("跳过引导",()=>DismissMechanic(bit,true),.766f,.17f,.66f,.052f);
         StartCoroutine(ShowSample(bit));
     }
     IEnumerator ShowSample(int bit)
@@ -114,6 +114,6 @@ public sealed partial class CarpetGridGame
             if(!frame || !frame.gameObject.activeInHierarchy)yield break;
             sample.Advance();
         }
-        modal.Key("知道了",()=>DismissMechanic(bit,false),.687f,primary:true);
+        modal.DuskKey("知道了",()=>DismissMechanic(bit,false),.687f,.17f,.66f,.065f,true);
     }
 }

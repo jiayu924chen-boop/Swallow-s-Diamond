@@ -157,7 +157,24 @@ public static class DiamondPlayModeSmoke
                     if ((int)Get(nextState, "currentLevel") != 2) return;
                     Require(Journey.Done == 1, "Chapter progression recorded");
                     GameHudView nextHud = nextGame.GetComponentInChildren<GameHudView>();
-                    CheckColorSlide(nextGame,nextHud.BoardContent);
+                    var switchLevel=typeof(CarpetGridGame).GetMethod("LoadLevel",Fields);
+                    switchLevel.Invoke(nextGame,new object[]{3});
+                    Next(18);
+                    break;
+                case 18:
+                    var testGame=UnityEngine.Object.FindObjectOfType<CarpetGridGame>();
+                    CheckColorProgress(testGame,testGame.GetComponentInChildren<GameHudView>().BoardContent);
+                    Next(20,1.5f);
+                    break;
+                case 20:
+                    FinishColorProgress(UnityEngine.Object.FindObjectOfType<CarpetGridGame>());
+                    Next(19);
+                    break;
+                case 19:
+                    nextGame=UnityEngine.Object.FindObjectOfType<CarpetGridGame>();
+                    nextState=Get(nextGame,"state");
+                    nextHud=nextGame.GetComponentInChildren<GameHudView>();
+                    CheckColorSelection(nextGame,nextHud.BoardContent);
                     object piece = GetCarpet(nextState, 1);
                     Require((int)Get(piece, "row") == 4 && (int)Get(piece, "col") == 4 && (int)Get(piece, "length") == 6, "Level 2 starts in its authored state");
                     using (var mouse = new BoardMouse(nextHud.BoardContent))
@@ -197,6 +214,7 @@ public static class DiamondPlayModeSmoke
                     Require(UnityEngine.Object.FindObjectOfType<CarpetLevelMenu>() != null, "Menu restored after additive gameplay unload");
                     Require(SceneManager.GetActiveScene().name == CarpetLevelFlow.MenuSceneName, "Menu scene active");
                     Require(Journey.Done == 1, "Returning to menu preserves chapter progress");
+                    Click("设置"); Click("语言    简体中文"); Click("English"); Click("");
                     Click("继续游戏");
                     Next(5);
                     break;
@@ -206,6 +224,12 @@ public static class DiamondPlayModeSmoke
                     object resumedState = Get(resumedGame, "state");
                     Require((int)Get(resumedState, "currentLevel") == 2, "Reopening first chapter resumes level 2");
                     Require(Journey.Done == 1, "Reopening a chapter does not advance progress");
+                    Capture("hud-en");
+                    Require(resumedGame.GetComponentInChildren<GameHudView>() &&
+                        ((ColorProgressPanel)Get(resumedGame,"progressPanel")).List.GetComponentsInChildren<Text>()
+                        .Any(t=>t.text=="moves left"),"English remaining moves");
+                    Click("已完成"); Capture("hud-progress-en"); Click("已完成");
+                    Click(""); Capture("hud-pause-en"); Click("继续游戏");
                     GameHudView resumedHud = resumedGame.GetComponentInChildren<GameHudView>();
                     using (var mouse = new BoardMouse(resumedHud.BoardContent))
                     {
@@ -221,11 +245,20 @@ public static class DiamondPlayModeSmoke
                     if (CarpetLevelFlow.IsTransitioning || UnityEngine.Object.FindObjectOfType<CarpetGridGame>() != null) return;
                     Require(UnityEngine.Object.FindObjectOfType<CarpetLevelMenu>() != null, "Menu restored after resumed gameplay");
                     Require(Journey.Done == 2, "Two levels completed");
+                    Click("设置"); Click("语言    English"); Click("简体中文"); Click("");
                     Capture("saved-menu");
                     var resume=UnityEngine.Object.FindObjectsOfType<Button>().Single(b=>b.name=="Action.继续游戏");
                     var start=UnityEngine.Object.FindObjectsOfType<Button>().Single(b=>b.name=="Action.开始游戏");
                     Require(resume.image.rectTransform.rect.size==start.image.rectTransform.rect.size,"Equal home actions");
                     Require(resume.GetComponentInChildren<Text>().text.Replace(" ","")=="继续游戏","Continue caption without level");
+                    Require(resume.GetComponentsInChildren<Text>().Any(t=>t.text=="第 3 关"),"Continue shows current level");
+                    Click("设置"); Click("语言    简体中文"); Click("English"); Click("");
+                    Capture("dusk-home-en");
+                    Click("选择关卡"); Capture("dusk-picker-en");
+                    Require(UnityEngine.Object.FindObjectsOfType<Text>().Any(t=>t.text=="Play Level 3"),"English current level");
+                    Click(""); Click("教程"); Capture("dusk-lessons-en");
+                    Click("Lesson.0"); Capture("dusk-lesson-en"); Click("下一步"); Click("完成"); Click("");
+                    Click("设置"); Click("语言    English"); Click("简体中文"); Click("");
                     Click("教程"); Capture("lessons"); Click("Lesson.0"); Click("重播"); Click("下一步"); Click("完成");
                     Require(Journey.Done==2,"Tutorial leaves the campaign unchanged");
                     Click(""); Click("开始游戏"); Capture("overwrite"); Click("取消");
@@ -401,37 +434,59 @@ public static class DiamondPlayModeSmoke
         Capture("home-shine");
     }
 
-    private static void CheckColorSlide(CarpetGridGame game,RectTransform board)
+    private static void CheckColorProgress(CarpetGridGame game,RectTransform board)
     {
         var panel=(ColorProgressPanel)Get(game,"progressPanel");
-        Require(panel.Counter.parent==panel.List.parent,"Combined color summary and list");
-        var blue=(RectTransform)panel.List.Find("Color #4b75d1");
-        var red=(RectTransform)panel.List.Find("Color #e15d5d");
-        float start=blue.anchorMin.y;
-        float top=red.anchorMin.y;
-        Capture("color-before");
-        using(var mouse=new BoardMouse(board))mouse.Drag((0,0),(0,0));
         var refresh=typeof(CarpetGridGame).GetMethod("UpdateStats",Fields);
+        Canvas.ForceUpdateCanvases();
+        Vector2 size=board.rect.size;
+        Click("已完成");
+        Canvas.ForceUpdateCanvases();
+        Require(panel.Expanded && panel.Score.text=="0 / 6" && panel.List.GetComponentsInChildren<Button>().Length==6,
+            "All six colors visible");
+        Require(size==board.rect.size,"Overlay preserves board size");
+        Click("Color #328f83");
         refresh.Invoke(game,null);
-        var config=(BoardVisualConfig)Get(game,"visualConfig");
-        panel.Tick(config.colorSlideSeconds*.35f);
-        Require(blue.anchorMin.y>start && blue.anchorMin.y<top && red.anchorMin.y<top,
-            "Whole color cards move through intermediate ranks");
-        Capture("color-moving");
+        Require(!panel.Expanded && panel.List.GetComponentsInChildren<Text>().Any(t=>t.text=="4"),"Select teal by color");
+        using(var mouse=new BoardMouse(board))
+        {
+            mouse.Point(6,5,down:true);
+            Require((bool)Get(Get(game,"state"),"pointerDown"),"Teal pressed");
+            mouse.Point(5,5); mouse.Point(2,5,up:true);
+            Require((int)Get(GetCarpet(Get(game,"state"),2),"length")==0,"Teal arrived");
+            mouse.Drag((2,1),(3,1),(4,1),(5,1),(6,1));
+        }
         refresh.Invoke(game,null);
-        panel.Tick(config.colorSlideSeconds);
-        Require(Mathf.Approximately(blue.anchorMin.y,top) && blue.GetComponentInChildren<Text>().text.Contains("蓝"),
-            "Stable color identity after reorder");
-        Capture("color-after");
-        using(var mouse=new BoardMouse(board))mouse.Drag((4,4),(4,4));
+        Click("已完成");
+        typeof(CarpetGridGame).GetMethod("RenderBoard",Fields).Invoke(game,null);
+    }
+
+    private static void FinishColorProgress(CarpetGridGame game)
+    {
+        var panel=(ColorProgressPanel)Get(game,"progressPanel");
+        var refresh=typeof(CarpetGridGame).GetMethod("UpdateStats",Fields);
+        var load=typeof(CarpetGridGame).GetMethod("LoadLevel",Fields);
+        Capture("dusk-progress");
+        Require(panel.Score.text=="2 / 6" && panel.List.GetComponentsInChildren<Image>()
+            .Count(i=>i.enabled && i.sprite && i.sprite.name=="DuskSeal")==2,"Completed colors stay marked: "+panel.Score.text);
+        Click("撤回");
         refresh.Invoke(game,null);
-        panel.Tick(config.colorSlideSeconds*.32f);
-        float middle=blue.anchorMin.y;
+        Require(panel.Score.text=="1 / 6" && !panel.Expanded,"Undo restores color progress");
+        Require(panel.List.GetComponentsInChildren<Text>().Any(t=>t.text=="4"),"Undo restores the selected spirit's moves");
+        load.Invoke(game,new object[]{2});
+    }
+
+    private static void CheckColorSelection(CarpetGridGame game, RectTransform board)
+    {
+        var panel=(ColorProgressPanel)Get(game,"progressPanel");
+        var refresh=typeof(CarpetGridGame).GetMethod("UpdateStats",Fields);
+        Canvas.ForceUpdateCanvases();
         using(var mouse=new BoardMouse(board))mouse.Drag((0,0),(0,0));
         refresh.Invoke(game,null);
-        Require(middle<top && Mathf.Approximately(middle,blue.anchorMin.y),"Interrupted slide retains position");
-        panel.Tick(config.colorSlideSeconds);
-        Require(Mathf.Approximately(blue.anchorMin.y,top),"Latest selection wins");
+        Require(panel.List.GetComponentsInChildren<Text>().Any(t=>t.text=="蓝"),"Blue selected");
+        Click("已完成");
+        Capture("dusk-colors");
+        Click("已完成");
     }
 
     private static void CheckLargeBoard(CarpetGridGame game, RectTransform board)
@@ -443,6 +498,14 @@ public static class DiamondPlayModeSmoke
             typeof(CarpetGridGame).GetMethod("RenderBoard", Fields));
         load.Invoke(game, new object[] { 13 });
         Capture("board13");
+        var panel=(ColorProgressPanel)Get(game,"progressPanel");
+        using(var mouse=new BoardMouse(board))mouse.Drag((7,6),(7,6));
+        typeof(CarpetGridGame).GetMethod("UpdateStats",Fields).Invoke(game,null);
+        Require(panel.List.GetComponentsInChildren<Text>().Any(t=>t.text=="4"),"Same-color steps follow the tapped spirit");
+        Click("已完成");
+        Require(panel.List.GetComponentsInChildren<Text>().Any(t=>t.text=="0 / 5"),
+            "Eleven linked spirits count as five groups");
+        Click("已完成");
         Transform[] cells = board.Cast<Transform>().ToArray();
         Transform[] pieces = board.GetComponentsInChildren<CarpetPieceMotion>().Select(p => p.transform).ToArray();
         Require(cells.Length == 225 && pieces.Length == 11, "Level 13 has 225 cells and 11 diamonds");
@@ -495,7 +558,7 @@ public static class DiamondPlayModeSmoke
     private static void Finish(bool passed, string detail)
     {
         if (!string.IsNullOrEmpty(SessionState.GetString(Result, ""))) return;
-        SessionState.SetString(Result, JsonUtility.ToJson(new Report { passed = passed, detail = detail, checks = new[] { "home", "home animation", "settings", "language", "direct start", "guide skip", "15x15 board", "color slide", "drag", "settlement", "gesture undo", "restart", "exit", "continue", "second clear", "tutorial", "cancel overwrite", "replay", "picker", "cleared campaign", "ending", "audio" } }, true));
+        SessionState.SetString(Result, JsonUtility.ToJson(new Report { passed = passed, detail = detail, checks = new[] { "home", "home animation", "settings", "language", "direct start", "guide skip", "15x15 board", "color progress", "drag", "settlement", "gesture undo", "restart", "exit", "continue", "second clear", "tutorial", "cancel overwrite", "replay", "picker", "cleared campaign", "ending", "audio" } }, true));
         if (EditorApplication.isPlaying) EditorApplication.isPlaying = false;
         else Complete();
     }

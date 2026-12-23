@@ -13,35 +13,35 @@
     {
       "chapterIndex": 1,
       "sceneBackground": "",
-      "sceneBackgroundColor": "#4B7C87",
+      "sceneBackgroundColor": "#ffffff",
       "boardBackgroundColor": "#ffffff",
       "emptyCellColor": "#ffffff"
     },
     {
       "chapterIndex": 2,
       "sceneBackground": "",
-      "sceneBackgroundColor": "#537298",
+      "sceneBackgroundColor": "#f6f3ff",
       "boardBackgroundColor": "#f8fcff",
       "emptyCellColor": "#ffffff"
     },
     {
       "chapterIndex": 3,
       "sceneBackground": "",
-      "sceneBackgroundColor": "#517D69",
+      "sceneBackgroundColor": "#fff4e9",
       "boardBackgroundColor": "#fbfff7",
       "emptyCellColor": "#ffffff"
     },
     {
       "chapterIndex": 4,
       "sceneBackground": "",
-      "sceneBackgroundColor": "#805A79",
+      "sceneBackgroundColor": "#e4eaff",
       "boardBackgroundColor": "#fff9fc",
       "emptyCellColor": "#ffffff"
     },
     {
       "chapterIndex": 5,
       "sceneBackground": "",
-      "sceneBackgroundColor": "#827451",
+      "sceneBackgroundColor": "#ffdfee",
       "boardBackgroundColor": "#fff9fc",
       "emptyCellColor": "#ffffff"
     }

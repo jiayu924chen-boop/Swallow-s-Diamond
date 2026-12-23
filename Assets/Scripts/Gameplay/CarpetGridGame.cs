@@ -287,7 +287,7 @@ public sealed partial class CarpetGridGame : MonoBehaviour
     {
         CancelInvoke(nameof(ReturnToLevelMenu));
         progressPanel?.Reset();
-        ResetColors();
+        if(journeyBoard)FitJourneyBoard();
         history.Clear(); pending=null; selected=null;
         ResetDrag();
         renderQueued = false;

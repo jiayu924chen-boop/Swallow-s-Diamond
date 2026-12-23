@@ -17,15 +17,14 @@ public sealed partial class CarpetGridGame
 
         if(showingGuide && Journey.Step==3 && (row!=state.carpets[0].row || col!=state.carpets[0].col))return;
         Carpet carpet = Rules.CarpetAt(row, col, 0);
-        CancelInvoke(nameof(ReleaseSelection));
-        selected=carpet?.color;
-        RequestRender();
+        progressPanel?.Collapse();
         if (carpet == null)
         {
-            SetToast("请按住钻石，沿相邻格拖动。");
+            SetToast(JourneyText.T("请按住精灵，沿相邻格拖动。"));
             return;
         }
 
+        selected=carpet;
         activePointerId = eventData.pointerId;
         pressPosition = eventData.position;
         state.activeId = carpet.id;

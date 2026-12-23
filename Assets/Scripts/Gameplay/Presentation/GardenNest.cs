@@ -18,7 +18,7 @@ internal sealed class GardenNest : MonoBehaviour
         nest.closed=Part(root,"FlowerNest",.05f,.05f,.90f,color);
         nest.open=Part(root,"FlowerBloom",0,0,1,color);
         nest.bud=Part(root,"NestBud",.386f,.386f,.228f,Color.white);
-        nest.seal=Part(root,"NestDone",.656f,.656f,.335f,Color.white);
+        nest.seal=FlowPanel.Icon(root,FlowPanel.DuskSprite("Seal"),.656f,.656f,.335f,.335f,Color.white);
         nest.SetPose(0);
         nest.enabled=false;
         return nest;

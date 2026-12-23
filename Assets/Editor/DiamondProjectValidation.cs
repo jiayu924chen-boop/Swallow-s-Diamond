@@ -38,6 +38,10 @@ public static class DiamondProjectValidation
         foreach(var clip in new[]{skin.CloudDrift,skin.LeafSway,skin.MoonPulse,skin.StarGlint,skin.TitleShine})
             if(!clip || !clip.legacy || clip.length<=0 || clip.wrapMode!=WrapMode.Loop)
                 throw new InvalidOperationException("Missing or invalid looping home animation: "+clip);
+        foreach(string part in new[]{"Home","Sheet","Focus","Cell","Active","Rule","On","Off","Gear","Restart",
+                "Undo","Arrow","Board","Selection","Corner","Modal","Glass","Complete","Seal"})
+            if(!Resources.Load<Sprite>("Art/Sprites/Oz/Dusk"+part))
+                throw new InvalidOperationException("Missing Dusk sprite: "+part);
         IntroViewBaker.Validate();
         ValidateAnimationContracts();
         foreach (string guid in AssetDatabase.FindAssets("t:Prefab", new[] { "Assets" }))

@@ -18,6 +18,15 @@ internal static class JourneyText
         }
     }
     static readonly Dictionary<string,string> en=new Dictionary<string,string>{
+        {"同色穿过","Same-color trails"},{"同步移动","Linked movement"},{"异色穿过","Crossing colors"},
+        {"按住精灵，沿着头顶同款小花看路线。\n穿过同色伙伴的草地不扣步数。","Follow the matching flower.\nCrossing grass of the same color costs no moves."},
+        {"字母相同的精灵是一组。\n拖动一只，同组伙伴会尝试同向移动。","Spirits with the same letter are linked.\nDrag one and the others try to move with it."},
+        {"身体颜色对应目标，菱形表示可穿过的颜色。\n红色精灵穿过蓝色草地不扣步数。","Match the spirit to its flower. The diamond shows which grass it can cross for free.\nRed can cross blue grass."},
+        {"请按住精灵，沿相邻格拖动。","Drag a spirit to an adjacent tile."},{"剩余","Left"},{"步","moves"},{"暂停","Paused"},{"主线","Current"},{"锁定","Locked"},
+        {"按住精灵，向相邻格拖动。","Drag a spirit to an adjacent tile."},
+        {"同组精灵会一起尝试向同一方向移动。","Linked spirits try to move together."},
+        {"绿色精灵已用完步数，红色精灵仍可继续前进。","Green has no moves left. Red can keep moving."},
+        {"红色精灵经过允许通行的蓝色路径时保留步数。","Red can cross this blue trail for free."},
         {"联动精灵","Linked spirits"},{"精灵种草","Spirit Garden"},{"按住红色精灵，向下拖动种草，直到同色目标。","Drag the red spirit down to grow grass and reach its target."},
         {"联动精灵\n拖动一只，同组精灵也会尝试向同一方向移动。","Linked spirits\nDrag one spirit to move its group."},
         {"颜色通行\n精灵可经过指定颜色的草地，不消耗步数。","Color crossing\nCross matching grass without spending a move."},
@@ -36,8 +45,8 @@ internal static class JourneyText
         {"基础规则","Basic rules"},{"移动","Movement"},{"目标","Targets"},{"回退","Backtracking"},{"联动钻石","Linked gems"},
         {"颜色通行","Color crossing"},{"未解锁","Locked"},{"红","Red"},{"绿","Green"},{"蓝","Blue"},{"紫","Purple"},
         {"金","Gold"},{"橄榄","Olive"},{"青","Teal"},{"已完成","Completed"},{"✓ 已完成","✓ Done"},
-        {"左上角显示已完成颜色数与总数。","See how many colors you have completed."},
-        {"顶部列出剩余目标，点选钻石可置顶。","Tap a gem to pin its color and remaining groups."},
+        {"点击顶部已完成，查看所有颜色的进度。","Tap Completed to see progress for every color."},
+        {"点选精灵，查看它的剩余步数。","Select a spirit to see its remaining moves."},
         {"左下重开本关，右下撤回整次拖动。","Restart on the left. Undo the entire drag on the right."},
         {"按住红钻，向下拖到同色目标。","Drag the red gem down to its target."},
         {"按住钻石，向相邻格拖动。","Drag the gem to an adjacent tile."},

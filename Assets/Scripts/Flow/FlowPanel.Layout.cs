@@ -286,9 +286,9 @@ internal sealed partial class FlowPanel
         }
     }
 
-    internal static void DrawBoard(FlowPanel view,BoardState board,float top,float height,float width,bool garden=true)
+    internal static void DrawBoard(FlowPanel view,BoardState board,float top,float height,float width,bool garden=true,float? aspect=null)
     {
-        float screenRatio=Screen.safeArea.width/Mathf.Max(1,Screen.safeArea.height);
+        float screenRatio=aspect??Screen.safeArea.width/Mathf.Max(1,Screen.safeArea.height);
         float size=Mathf.Min(width/board.cols,height/(board.rows*screenRatio));
         float dy=size*screenRatio;
         float left=.5f-size*board.cols*.5f, y=top+(height-board.rows*dy)*.5f;
