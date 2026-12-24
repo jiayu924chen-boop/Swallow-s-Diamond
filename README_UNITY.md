@@ -24,7 +24,8 @@ Main 以 Additive 方式加载，菜单暂时隐藏并留在内存中。主线�
 
 ## OZ 像素主题
 
-- 在 `Assets/Resources/Config/OzTheme.asset` 调整标题、翡翠城背景、按钮、面板、开关、图标、像素缩放和可选字体。源图位于 `Assets/Resources/Art/Sprites/Oz`。界面采用 uGUI 的九宫格拉伸，Sprite 设为 Point，关闭 Mipmap 和压缩。替换按钮时保留四边切片，阴影在底边内。
+- 在 `Assets/Resources/Config/OzTheme.asset` 调整标题、翡翠城背景、按钮、面板、开关、图标、像素缩放和内置字体。源图位于 `Assets/Resources/Art/Sprites/Oz`。界面采用 uGUI 的九宫格拉伸，Sprite 设为 Point，关闭 Mipmap 和压缩。替换按钮时保留四边切片，阴影在底边内。
+- 中英文字体位于 `Assets/Art/Fonts`。正文 Trail Body 来自 Noto Sans SC 500，标题 Trail Display 来自 Noto Serif SC 700。两者均为固定字重的 TTF 子集，保留 GB 2312 汉字和现有界面字符。新增生僻字或其他语言时检查字形覆盖，扩充子集时保留原 .meta 和 Include Font Data。随包的 `Assets/StreamingAssets/Noto*-OFL.txt` 包含上游链接、源文件校验值、版权声明及 SIL OFL 1.1 全文。
 - `BoardVisualConfig.asset` 单独绑定局内底图和格子，五章色调由 `Assets/StreamingAssets/Art/game_art_config.json` 控制。保留原钻石 Prefab、目标角标及动画。更换全局背景时也检查局内底图引用。
 - `FlowPanel` 管理共用控件。主菜单、教程和设置分别在 `CarpetLevelMenu.Journey / Catalog / Settings`。局内控件与聚光提示在 `CarpetGridGame.Journey / Spotlight`。
 - 在单个已保存且无未保存修改的场景，选择 **Tools → Swallow Diamond → Validate Campaign**。会执行规则校验、资源检查及 Play Mode，正常结束后恢复原场景和测试触及的偏好。截图及结果在 `Logs/Validation`，不提交版本库。
