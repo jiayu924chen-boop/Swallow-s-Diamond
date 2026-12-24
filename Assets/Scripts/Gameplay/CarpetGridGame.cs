@@ -23,7 +23,6 @@ public sealed partial class CarpetGridGame : MonoBehaviour
 
     private readonly GameState state = new GameState();
     private readonly LevelRepository levelRepository = new LevelRepository();
-    private int lastMoveSoundFrame = -1;
     private CarpetMoveResolver rules;
     private CarpetMoveResolver Rules => rules ?? (rules = new CarpetMoveResolver(state));
     private readonly Dictionary<int, LevelData> savedLevels = new Dictionary<int, LevelData>();
@@ -82,8 +81,7 @@ public sealed partial class CarpetGridGame : MonoBehaviour
             return;
         }
 
-        uiFont = LoadUiFont();
-        pixelUiFont = LoadPixelUiFont();
+        uiFont = FlowPanel.JourneyFont;
         state.mode = GameMode.Play;
         ApplyGameArtConfig(requestedLevel);
         LoadLevelDisplaySprites();
@@ -329,26 +327,24 @@ public sealed partial class CarpetGridGame : MonoBehaviour
         }
         if (movable.Count == 0)
         {
+            AudioManager.PlaySfx(AudioSfx.Blocked);
             SetToast(!string.IsNullOrEmpty(groupPlan.message) ? groupPlan.message : "同组地毯均被阻挡。");
             return;
         }
 
         if(pending==null) pending=new GestureRecord();
-        bool hasForwardStep = false;
+        bool reachedTarget = false;
         bool hasUndo = false;
         foreach (MovePlan plan in movable)
         {
             ExecuteCarpetMove(plan.carpet, plan.row, plan.col, plan.moveInfo);
-            hasForwardStep |= !plan.moveInfo.undo;
+            reachedTarget |= Rules.IsAtAnySameColorTarget(plan.carpet);
             hasUndo |= plan.moveInfo.undo;
         }
 
-        if (hasForwardStep && lastMoveSoundFrame != Time.frameCount)
-        {
-            lastMoveSoundFrame = Time.frameCount;
-            AudioManager.PlaySfx(AudioSfx.Move);
-        }
         RefreshVictory(true);
+        if (!state.victory)
+            AudioManager.PlaySfx(reachedTarget ? AudioSfx.Target : hasUndo ? AudioSfx.Undo : AudioSfx.Move);
         if (!state.victory && toastText != null)
             ShowMoveResult(groupPlan, carpet, hasUndo);
         RequestRender();
@@ -410,7 +406,6 @@ public sealed partial class CarpetGridGame : MonoBehaviour
 
     private void QueueVictoryDiamondAnimations(IEnumerable<Carpet> carpets)
     {
-        AudioManager.PlaySfx(AudioSfx.Target);
         foreach (Carpet carpet in carpets)
         {
             QueueDiamondAnimation(carpet.id, DiamondAnimationTrigger.Target);

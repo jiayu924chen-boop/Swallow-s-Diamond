@@ -21,6 +21,13 @@ public sealed class BoardVisualConfig : ScriptableObject
     [Header("Gameplay overlays")]
     public Sprite targetCornerSprite;
     public Sprite diamondHighlightSprite;
+    [Header("Selected spirit trail")]
+    public AnimationClip spiritTrailPulse;
+    [Min(.2f)] public float trailIntervalSeconds = 1.1f;
+    [Min(.5f)] public float trailCellsPerSecond = 4.2f;
+    [Min(.5f)] public float trailBeamCells = 3.2f;
+
+    [Header("Completion")]
 
     [Min(0.1f)] public float completionDisplaySeconds = 0.85f;
 

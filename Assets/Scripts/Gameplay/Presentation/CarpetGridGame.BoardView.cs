@@ -75,6 +75,7 @@ public sealed partial class CarpetGridGame
         {
             gardenBoard=garden;
             selectionRing=null;
+            selectedTrail=null;
             ClearChildren(boardContent);
             pieceVisuals.Clear();
             renderedBoard = boardContent;
@@ -144,10 +145,12 @@ public sealed partial class CarpetGridGame
     }
 
     private Image selectionRing;
+    private SpiritTrailGraphic selectedTrail;
     private int routeVersion;
     private void RefreshRoutes(bool rebuild)
     {
-        int version=state.activeId;
+        var active=state.victory ? null : GetActiveCarpet();
+        int version=active?.id ?? 0;
         foreach(var p in visibleCarpets)
             version=unchecked((version*31+p.id)*31+p.history.Count);
         if(!rebuild && version==routeVersion)return;
@@ -163,7 +166,33 @@ public sealed partial class CarpetGridGame
             if(!cell.route)cell.route=FlowPanel.Rect(cell.path,"Routes",0,0,1,1);
             cell.route.gameObject.SetActive(true);
             return cell.route;
-        },state.activeId);
+        },active?.id ?? 0);
+
+        if(active==null || active.history.Count==0)
+        {
+            if(selectedTrail)selectedTrail.enabled=false;
+            return;
+        }
+        if(!selectedTrail)
+        {
+            // Keep the grid children exclusively cells. The last cell draws above the rest.
+            var last=cellVisuals[cellVisuals.Length-1].rect;
+            var overlay=FlowPanel.Rect(last,"Selected spirit trail",0,0,1,1);
+            overlay.offsetMin=-boardContent.sizeDelta+Vector2.one*renderedSize;
+            selectedTrail=overlay.gameObject.AddComponent<SpiritTrailGraphic>();
+            selectedTrail.Configure(visualConfig);
+        }
+        selectedTrail.enabled=true;
+        selectedTrail.Begin(renderedSize);
+        var first=active.history[0];
+        AddPoint(first.fromRow,first.fromCol);
+        // Free crossings are part of the route even when another spirit owns the tile.
+        foreach(var step in active.history)AddPoint(step.toRow,step.toCol);
+
+        void AddPoint(int row,int col)
+        {
+            selectedTrail.Point(cellVisuals[row*state.cols+col].rect);
+        }
     }
 
     private void IndexPathDirections(Carpet carpet)

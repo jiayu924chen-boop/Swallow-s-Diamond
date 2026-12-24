@@ -25,7 +25,6 @@ public sealed partial class CarpetGridGame
     private const string LevelTitleLabel = "level";
     private const float LevelTitleArtHeight = 126f;
     private Font uiFont;
-    private Font pixelUiFont;
     private RectTransform leftListContent;
     private RectTransform boardContent;
     private RectTransform levelListContent;

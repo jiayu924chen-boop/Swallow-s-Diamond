@@ -46,6 +46,7 @@ public sealed partial class CarpetGridGame
     {
         if(blocked || state.victory || state.pointerDown || history.Count==0)return;
         Restore(history.Pop());
+        AudioManager.PlaySfx(AudioSfx.Undo);
     }
     void FitJourneyBoard()
     {
@@ -99,8 +100,7 @@ public sealed partial class CarpetGridGame
         counterArea=progressPanel.Counter;
         listArea=progressPanel.List;
         score=progressPanel.Score;
-        title=hud.DuskText("",.04f,.028f,.25f,.061f,24,TextAnchor.MiddleLeft,true);
-        title.alignByGeometry=true;
+        title=hud.DuskText("",.04f,.028f,.25f,.061f,22,TextAnchor.MiddleCenter,true);
         HudIcon("","Gear",PauseMenu,.84f,.0235f);
         restartArea=HudIcon("重开","Restart",()=>Confirm(false),.036f,.906f).image.rectTransform;
         undo=HudIcon("撤回","Undo",UndoGesture,.838f,.906f);
@@ -192,9 +192,13 @@ public sealed partial class CarpetGridGame
         modal.Shade(.68f,CloseModal);
         FlowPanel.DuskFace(modal.Box(.076f,.188f,.848f,.624f,Color.white),"Modal",1350f);
         modal.DuskText("暂停",.15f,.219f,.7f,.065f,28,TextAnchor.MiddleCenter,true);
-        modal.DuskKey("继续游戏",CloseModal,.31f,.14f,.72f,.072f,true);
-        modal.Options(PauseMenu,.4f,.14f,.72f,.086f,dusk:true);
-        modal.DuskKey("退出本关",()=>Confirm(true),.69f,.14f,.72f,.072f);
+        modal.ResumeKey(CloseModal);
+        modal.Options(PauseMenu,.4f,.14f,.72f,.086f,dusk:true,pointerOnly:true,jump:level=>{
+            JourneyEvents.Entry="gm";
+            Journey.Replay=Journey.Picker=true;
+            OpenStage(level);
+        });
+        modal.ModalKey("退出本关",()=>Confirm(true),.69f,.14f,.72f,.072f);
     }
     void Confirm(bool exit)
     {
@@ -210,8 +214,16 @@ public sealed partial class CarpetGridGame
         modal.DuskText(yes=="重开"?"重开":yes=="退出"?"退出本关":no=="跳过引导"?"新机制":"提示",.15f,.28f,.7f,.07f,26,TextAnchor.MiddleCenter,true);
         modal.DuskText(text,.13f,.36f,.74f,.13f,18);
         if(no=="取消" || no=="返回" || no=="返回主页")modal.Back=cancel;
-        modal.DuskKey(yes,accept,.52f,.16f,.68f,.07f,no!="取消");
-        modal.DuskKey(no,cancel,.62f,.16f,.68f,.07f,no=="取消");
+        if(no=="取消")
+        {
+            modal.ModalKey(yes,accept,.52f,.16f,.68f,.07f);
+            modal.ModalKey(no,cancel,.62f,.16f,.68f,.07f);
+        }
+        else
+        {
+            modal.DuskKey(yes,accept,.52f,.16f,.68f,.07f,true);
+            modal.DuskKey(no,cancel,.62f,.16f,.68f,.07f);
+        }
     }
     void GuideStep(int step)
     {
@@ -229,30 +241,25 @@ public sealed partial class CarpetGridGame
         int n=state.currentLevel;
         if(!Journey.Replay && !Journey.Commit(n))
         {
-            Dialog("进度保存失败，请重试","重试",Settle,"保留本局",()=>{CloseModal();blocked=true;modal.Key("重试保存",Settle,.88f);});
+            Dialog("进度保存失败，请重试","重试",Settle,"保留本局",()=>{CloseModal();blocked=true;modal.DuskKey("重试保存",Settle,.88f,.17f,.66f,.07f,true);});
             return;
         }
         settled=true;
         hud.root.gameObject.SetActive(false);
         if(Application.isMobilePlatform && PlayerPrefs.GetInt("carpet-setting-vibration",1)!=0) Handheld.Vibrate();
-        CloseModal(); blocked=true; modal.Shade(.25f);
-        bool final=!Journey.Replay && n==Journey.Last;
-        if(final)
-        {
-            modal.DuskBackground(false);
-            modal.Box(.22f,.25f,.56f,.29f,FlowPanel.Ruby,FlowPanel.Gem);
-            modal.Box(.135f,.4f,.22f,.139f,new Color32(30,120,107,255),FlowPanel.Gem);
-            modal.Box(.615f,.41f,.23f,.132f,new Color32(55,101,183,255),FlowPanel.Gem);
-            modal.Box(.32f,.55f,.36f,.25f,Color.white,"Menu/menu_character_chibi_static_final");
-        }
-        modal.DuskText(final?"已全部通关":"第 "+n+" 关完成",.08f,.055f,.84f,.078f,29,TextAnchor.MiddleCenter,true);
-        modal.Box(.15f,.144f,.7f,.002f,Color.white).sprite=FlowPanel.DuskSprite("Rule");
+        CloseModal(); blocked=true;
+        modal.Backdrop(true).sprite=Resources.Load<Sprite>("Art/Sprites/Oz/SpiritTrailClearing");
+        modal.DuskText("关卡完成",.04f,.089f,.92f,.094f,49,TextAnchor.MiddleCenter,true);
+        modal.Box(.16f,.194f,.68f,.003f,Color.white).sprite=FlowPanel.DuskSprite("Rule");
+        if(!Journey.Replay && n==Journey.Last)
+            modal.DuskText("已全部通关",.08f,.207f,.84f,.052f,21);
+        VictorySpirit.Celebrate(modal);
         modal.DuskKey(Journey.Replay?"再次游玩":n==Journey.Last?"选择关卡":"下一关",()=>{
             JourneyEvents.Entry=Journey.Replay?"replay":"next_level";
             if(Journey.Replay) OpenStage(n);
             else if(n<Journey.Last) OpenStage(n+1);
             else { Journey.Picker=true; CarpetLevelFlow.ReturnToMenu(); }
-        },.88f,.035f,.45f,.078f,true);
-        modal.DuskKey(Journey.Replay?"返回选关":"返回主界面",CarpetLevelFlow.ReturnToMenu,.88f,.515f,.45f,.078f);
+        },.725f,.16f,.68f,.096f,true,size:26);
+        modal.DuskKey(Journey.Replay?"返回选关":"返回主界面",CarpetLevelFlow.ReturnToMenu,.847f,.275f,.45f,.065f);
     }
 }

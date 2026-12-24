@@ -91,7 +91,7 @@ public sealed partial class CarpetGridGame
         modal.Clear(); blocked=true;
         modal.Shade();
         FlowPanel.DuskFace(modal.Box(.07f,.153f,.86f,.706f,Color.white),"Modal",1350f);
-        modal.DuskText(bit==4?"同色穿过":bit==1?"同步移动":"异色穿过",.1f,.196f,.8f,.06f,23,TextAnchor.MiddleCenter,true);
+        modal.DuskText(bit==4?"同色穿过":bit==1?"同步移动":"异色穿过",.1f,.196f,.8f,.06f,23,TextAnchor.MiddleCenter,true,heading:true);
         modal.Frame(OzTheme.Current.Night,.14f,.26f,.72f,.32f);
         string tip=bit==4?"按住精灵，沿着头顶同款小花看路线。\n穿过同色伙伴的草地不扣步数。":
             bit==1?"字母相同的精灵是一组。\n拖动一只，同组伙伴会尝试同向移动。":

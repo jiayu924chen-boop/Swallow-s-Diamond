@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   overrideBackgroundColor: 1
   backgroundColor: {r: 1, g: 1, b: 1, a: 1}
-  backgroundSprite: {fileID: 21300000, guid: 07c2ed8d2807462b8be60c9af3694ef7, type: 3}
+  backgroundSprite: {fileID: 21300000, guid: 84144de6b4774eb9bf791c53583cf128, type: 3}
   boardCellSprite: {fileID: 21300000, guid: 5b58639f5abb4842bfc2d3111ac38a92, type: 3}
   overrideCellTint: 1
   cellTint: {r: 1, g: 1, b: 1, a: 1}
@@ -279,6 +279,10 @@ MonoBehaviour:
   - {fileID: -149788487, guid: f217e65a3ac255e4391ffdbf47808546, type: 3}
   targetCornerSprite: {fileID: 21300000, guid: da82768320589f34b84697ca874e63d6, type: 3}
   diamondHighlightSprite: {fileID: 21300000, guid: 160576b38b290ed42855d942e8a279d5, type: 3}
+  trailIntervalSeconds: 1.1
+  trailCellsPerSecond: 4.2
+  trailBeamCells: 3.2
+  spiritTrailPulse: {fileID: 7400000, guid: 266192a3ce7cbc4488b8cda15a3fb1a4, type: 2}
   colorSlideSeconds: 0.3
   moveSeconds: 0.18
   undoSeconds: 0.09

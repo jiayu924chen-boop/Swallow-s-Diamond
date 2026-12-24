@@ -19,6 +19,7 @@ internal sealed class ColorProgressPanel
     readonly RectTransform single, grid;
     readonly Image flower, arrow, check;
     readonly Text colorName, moves, prefix, suffix;
+    readonly JourneyLettering colorStyle;
     readonly Button summary;
     public readonly RectTransform Counter,List;
     public readonly Text Score;
@@ -37,13 +38,14 @@ internal sealed class ColorProgressPanel
         arrow=Icon(Counter,"Arrow",.865f,.32f,.066f,.36f);
         List=FlowPanel.Rect(ui.root,"Colors",.04f,.097f,.92f,.055f);
         grid=FlowPanel.Rect(List,"All colors",0,0,1,1);
-        var chip=ui.Key("",Toggle,0,0,JourneyText.English?.73f:.62f,1);
+        var chip=ui.Key("",Toggle,0,JourneyText.English?.135f:.19f,JourneyText.English?.73f:.62f,1);
         chip.name="Action.剩余步数";
         chip.transform.SetParent(List,false);
         single=chip.image.rectTransform;
         FlowPanel.DuskFace(chip.image,"Focus");
         flower=FlowPanel.Icon(single,Resources.Load<Sprite>("Art/Sprites/Gameplay/FlowerNest"),.04f,.19f,.115f,.62f,Color.white);
-        colorName=Label(single,"",.16f,0,.25f,1,18);
+        colorName=Label(single,"",.16f,0,.25f,1,19,true);
+        colorStyle=colorName.GetComponent<JourneyLettering>();
         var divider=ui.Box(.425f,.24f,.004f,.52f,new Color(1,.85f,.6f,.55f));
         divider.transform.SetParent(single,false);
         bool en=JourneyText.English;
@@ -57,12 +59,10 @@ internal sealed class ColorProgressPanel
     Image Icon(Transform parent,string part,float x,float y,float w,float h)
         =>FlowPanel.Icon(parent,FlowPanel.DuskSprite(part),x,y,w,h,Color.white);
 
-    Text Label(Transform parent,string s,float x,float y,float w,float h,int size)
+    Text Label(Transform parent,string s,float x,float y,float w,float h,int size,bool targetLabel=false)
     {
-        var t=ui.DuskText(s,x,y,w,h,size,TextAnchor.MiddleCenter,true);
+        var t=ui.DuskText(s,x,y,w,h,size,TextAnchor.MiddleCenter,true,targetLabel:targetLabel);
         t.transform.SetParent(parent,false);
-        t.alignByGeometry=true;
-        t.horizontalOverflow=HorizontalWrapMode.Wrap;
         return t;
     }
 
@@ -93,20 +93,25 @@ internal sealed class ColorProgressPanel
             b.transform.SetParent(grid,false);
             var icon=Resources.Load<Sprite>("Art/Sprites/Gameplay/FlowerNest");
             FlowPanel.Icon(b.transform,icon,.04f,.19f,.2f,.62f,FlowPanel.GardenTint(key));
-            Label(b.transform,name,.25f,0,.395f,1,15).color=FlowPanel.Cream;
+            Label(b.transform,name,.235f,.055f,.395f,.89f,14,true)
+                .GetComponent<JourneyLettering>().SetTarget(FlowPanel.GardenTint(key));
             card=new Card{
                 button=b,
-                count=Label(b.transform,"",.65f,0,.315f,1,15),
+                count=Label(b.transform,"",.64f,.055f,.30f,.89f,13),
                 seal=Icon(b.transform,"Seal",.7f,.22f,.2f,.56f)
             };
             cards.Add(key,card);
         }
         int columns=Math.Min(3,colors);
         float w=colors==1?.43f:1f/columns-.014f;
-        float x=colors==1?(1-w)/2:(index%columns)/(float)columns+.007f;
-        float y=1-(index/columns)*1.08f;
+        int row=index/columns;
+        int rows=(colors+columns-1)/columns;
+        int inRow=Math.Min(columns,colors-row*columns);
+        float x=.5f+(index%columns-(inRow-1)*.5f)/columns-w*.5f;
+        float h=(1f-.06f*(rows-1))/rows;
+        float y=1-row*(h+.06f);
         var r=card.button.image.rectTransform;
-        r.anchorMin=new Vector2(x,y-1);
+        r.anchorMin=new Vector2(x,y-h);
         r.anchorMax=new Vector2(x+w,y);
         r.gameObject.SetActive(true);
         bool done=finished==total;
@@ -120,7 +125,11 @@ internal sealed class ColorProgressPanel
     public void Focus(string key,string name,int remaining,bool done)
     {
         flower.color=FlowPanel.GardenTint(key);
-        colorName.text=name;
+        if(colorName.text!=name)
+        {
+            colorName.text=name;
+            colorStyle.SetTarget(flower.color);
+        }
         check.enabled=done;
         prefix.enabled=!done && !JourneyText.English;
         moves.enabled=!done;

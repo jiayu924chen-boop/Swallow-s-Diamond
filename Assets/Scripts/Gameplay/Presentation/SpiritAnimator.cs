@@ -13,7 +13,7 @@ public sealed class SpiritAnimator : MonoBehaviour
     private int trailLength, frame=-1;
     private float facing=1;
 
-    internal void Bind(Image image,int id)
+    internal static Sprite[] GetFrames()
     {
         if(frames==null || !frames[0])
         {
@@ -28,6 +28,12 @@ public sealed class SpiritAnimator : MonoBehaviour
                 frames[i].name="Spirit";
             }
         }
+        return frames;
+    }
+
+    internal void Bind(Image image,int id)
+    {
+        GetFrames();
         body=image.rectTransform;
         layers=image.GetComponentsInChildren<Image>(true);
         phase=id*.73f;

@@ -79,7 +79,7 @@ public sealed partial class CarpetGridGame
         if (!string.IsNullOrEmpty(carpet.passColor))
             FlowPanel.GardenWings(body.rectTransform,spirit,FlowPanel.GardenTint(carpet.passColor));
         GardenDirection(root,carpet,direction);
-        var steps=AddText(root,"",Mathf.Max(10,Mathf.RoundToInt(size*.39f)),FontStyle.Bold,Color.white);
+        var steps=AddText(root,"",Mathf.Max(10,Mathf.RoundToInt(size*.41f)),FontStyle.Normal,Color.white);
         FlowPanel.Badges(root,state,carpet,steps.font);
         steps.raycastTarget=false;
         steps.alignByGeometry=true;
@@ -88,7 +88,7 @@ public sealed partial class CarpetGridGame
         steps.rectTransform.anchorMin=new Vector2(.22f,-.12f);
         steps.rectTransform.anchorMax=new Vector2(.78f,.29f);
         var border=steps.gameObject.AddComponent<Outline>();
-        border.effectColor=new Color32(29,17,23,255);
+        border.effectColor=JourneyLettering.TargetInk(FlowPanel.GardenTint(carpet.color));
         border.effectDistance=new Vector2(stroke,stroke);
         UpdateDiamondText(root,carpet.length>0?carpet.length.ToString():"");
         root.gameObject.AddComponent<SpiritAnimator>().Bind(body,carpet.id);

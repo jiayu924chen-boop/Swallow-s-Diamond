@@ -254,7 +254,7 @@ public sealed partial class CarpetGridGame
             return;
         }
 
-        text.font = pixelUiFont != null ? pixelUiFont : uiFont;
+        text.font = uiFont;
         text.horizontalOverflow = HorizontalWrapMode.Overflow;
         text.verticalOverflow = VerticalWrapMode.Overflow;
 
@@ -307,36 +307,6 @@ public sealed partial class CarpetGridGame
         rect.pivot = new Vector2(0.5f, 0.5f);
         rect.offsetMin = new Vector2(inset, inset);
         rect.offsetMax = new Vector2(-inset, -inset);
-    }
-
-    private static Font LoadUiFont()
-    {
-        string[] candidates =
-        {
-            "Microsoft YaHei UI",
-            "Microsoft YaHei",
-            "SimHei",
-            "Noto Sans CJK SC",
-            "Arial"
-        };
-
-        Font font = Font.CreateDynamicFontFromOSFont(candidates, 16);
-        return font != null ? font : Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-    }
-
-    private static Font LoadPixelUiFont()
-    {
-        string[] candidates =
-        {
-            "Press Start 2P",
-            "Cascadia Mono",
-            "Consolas",
-            "Courier New",
-            "Arial"
-        };
-
-        Font font = Font.CreateDynamicFontFromOSFont(candidates, 16);
-        return font != null ? font : Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
     }
 
     private static void ClearChildren(Transform parent)
