@@ -20,6 +20,7 @@ public static class GameplayRegressionChecks
         MoveAndUndoRestoreOwnership();
         BorrowedPathsAndOccupants();
         BorrowDependencyProtectsUndo();
+        FirstTrailMarker();
         GroupBlockingConverges();
         StackedStartsAndAdjacentSteps();
         SameColorTargetsRemainInterchangeable();
@@ -140,6 +141,37 @@ public static class GameplayRegressionChecks
         Check(!blocked.ok && blocked.message.Contains("借道"), "An active borrowed path prevents its owner from undoing.");
         rules.ApplyMove(borrower, 1, 1, Evaluate(rules, borrower, 1, 1));
         Check(Evaluate(rules, owner, 0, 0).ok, "Owner can undo after the borrower retracts.");
+    }
+
+    private static void FirstTrailMarker()
+    {
+        var board = Board(2, 3);
+        var guest = Piece(board, 1, 1, 1, "red", 2);
+        var owner = Piece(board, 2, 0, 0, "red", 2);
+        var rules = new CarpetMoveResolver(board);
+        rules.PaintStarts();
+        rules.ApplyMove(owner, 0, 1, Evaluate(rules, owner, 0, 1));
+        rules.ApplyMove(owner, 0, 2, Evaluate(rules, owner, 0, 2));
+        var root = new GameObject("Trail check", typeof(RectTransform));
+        try
+        {
+            var tile = (RectTransform)root.transform;
+            RectTransform Layer(int i) => i == 1 ? tile : null;
+            FlowPanel.Trails(board, Layer);
+            var marker = tile.GetChild(0).GetComponent<UnityEngine.UI.Image>();
+            var original = marker.sprite;
+            rules.ApplyMove(guest, 0, 1, Evaluate(rules, guest, 0, 1));
+            foreach (int focus in new[] { 0, guest.id, owner.id })
+            {
+                FlowPanel.Trails(board, Layer, focus);
+                Check(original && tile.childCount == 1 && marker.sprite == original,
+                    "Crossing and selection preserve the first blossom.");
+            }
+            rules.ApplyMove(guest, 1, 1, Evaluate(rules, guest, 1, 1));
+            FlowPanel.Trails(board, Layer);
+            Check(tile.childCount == 1 && marker.sprite == original, "Retracting a crossing preserves the blossom.");
+        }
+        finally { UnityEngine.Object.DestroyImmediate(root); }
     }
 
     private static void GroupBlockingConverges()

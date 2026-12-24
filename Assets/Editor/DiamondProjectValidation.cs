@@ -26,6 +26,15 @@ public static class DiamondProjectValidation
     {
         var skin=Resources.Load<OzTheme>("Config/OzTheme");
         if (!skin) throw new InvalidOperationException("OzTheme is missing");
+        foreach (var face in new[] { skin.font, skin.headingFont })
+        {
+            if (!face || !(AssetImporter.GetAtPath(AssetDatabase.GetAssetPath(face)) is TrueTypeFontImporter importer)
+                || !importer.includeFontData || !face.dynamic)
+                throw new InvalidOperationException("OzTheme requires two embedded dynamic fonts.");
+            foreach (char glyph in "开始游戏已完成剩余步橄榄关卡通关设置下一关LevelClear0123456789 /›✓")
+                if (!face.HasCharacter(glyph))
+                    throw new InvalidOperationException($"{face.name} lacks glyph {glyph}.");
+        }
         foreach (var field in typeof(OzTheme).GetFields())
         {
             if (field.FieldType!=typeof(Sprite)) continue;
@@ -35,7 +44,8 @@ public static class DiamondProjectValidation
         }
         foreach (var sprite in new[]{skin.Night,skin.Jade,skin.Amber,skin.Ivory,skin.Parchment,skin.Slate,skin.Chip,skin.ToggleOn,skin.ToggleOff,skin.Knob})
             if (sprite.border==Vector4.zero) throw new InvalidOperationException("Missing nine-slice border: "+sprite.name);
-        foreach(var clip in new[]{skin.CloudDrift,skin.LeafSway,skin.MoonPulse,skin.StarGlint,skin.TitleShine})
+        foreach(var clip in new[]{skin.CloudDrift,skin.LeafSway,skin.MoonPulse,skin.StarGlint,skin.TitleShine,
+            skin.SpiritExpressions,skin.SpiritBlink,skin.WingLight,skin.HearthLight,skin.FireflyDrift,skin.GrassBreeze})
             if(!clip || !clip.legacy || clip.length<=0 || clip.wrapMode!=WrapMode.Loop)
                 throw new InvalidOperationException("Missing or invalid looping home animation: "+clip);
         foreach(string part in new[]{"Home","Sheet","Focus","Cell","Active","Rule","On","Off","Gear","Restart",
@@ -51,7 +61,7 @@ public static class DiamondProjectValidation
             CheckMissingScripts(prefab, path);
         }
 
-        string[] soundTypes = { "bgm", AudioSfx.Start, AudioSfx.UI, AudioSfx.Move, AudioSfx.Target, AudioSfx.Win, AudioSfx.Chapter };
+        string[] soundTypes = { "bgm", AudioSfx.Start, AudioSfx.UI, AudioSfx.Move, AudioSfx.Target, AudioSfx.Win, AudioSfx.Chapter, AudioSfx.Pickup, AudioSfx.Blocked, AudioSfx.Undo };
         AudioConfig audio = Resources.Load<AudioConfig>("Config/AudioConfig");
         if (audio == null) throw new InvalidOperationException("AudioConfig is missing.");
         foreach (string type in soundTypes)
@@ -74,7 +84,7 @@ public static class DiamondProjectValidation
                 if (originalActiveScene.IsValid() && originalActiveScene.isLoaded) SceneManager.SetActiveScene(originalActiveScene);
             }
         }
-        Debug.Log("Native prefabs, seven audio bindings and four build scenes passed validation.");
+        Debug.Log($"Native prefabs, {soundTypes.Length} audio bindings and four build scenes passed validation.");
     }
 
     private static void ValidateAnimationContracts()

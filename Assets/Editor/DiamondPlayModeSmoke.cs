@@ -416,7 +416,8 @@ public static class DiamondPlayModeSmoke
     private static void CheckHomeMotion()
     {
         var layers=UnityEngine.Object.FindObjectsOfType<Animation>();
-        foreach (var name in new[]{"Moonlight","Far clouds","Twinkle 0","Leaves","Gold glint","Diamond glow","Diamond sparkle"})
+        foreach (var name in new[]{"Moonlight","Far clouds","Twinkle 0","Gold glint","Diamond glow","Diamond sparkle",
+            "Meadow wind","Wing light","Firefly","Window light","Lantern light"})
         {
             var player=layers.First(a=>a.name==name);
             var clip=player.clip;
@@ -427,10 +428,80 @@ public static class DiamondPlayModeSmoke
             var position=rect.anchorMin;
             var rotation=rect.localRotation;
             float light=alpha.alpha;
-            clip.SampleAnimation(player.gameObject,(name=="Twinkle 0" || name=="Diamond sparkle")?.32f:2.9f);
+            float sample = name=="Wing light" ? 2.42f : name=="Lantern light" ? 5.9f : 2.9f;
+            clip.SampleAnimation(player.gameObject,(name=="Twinkle 0" || name=="Diamond sparkle")?.32f:sample);
             Require(position!=rect.anchorMin || Quaternion.Angle(rotation,rect.localRotation)>.1f ||
                 Mathf.Abs(alpha.alpha-light)>.05f,"Animated pose for "+name);
         }
+        var home=UnityEngine.Object.FindObjectOfType<HomeScenery>();
+        var face=layers.First(a=>a.name=="Spirit expressions");
+        Require(face.isPlaying && face.clip.legacy,"Playing title expressions");
+        var leftWing=face.transform.Find("Left wing");
+        var rightWing=face.transform.Find("Right wing");
+        home.SamplePose(1.5);
+        Require(Mathf.DeltaAngle(0,leftWing.localEulerAngles.z)<-10 &&
+                Mathf.DeltaAngle(0,rightWing.localEulerAngles.z)>0,"Spirit lifts wings while looking left");
+        Require(face.transform.Find("Gaze").GetComponent<RectTransform>().anchorMin.x<0,"Spirit looks left");
+        home.SamplePose(10.4);
+        Require(face.transform.Find("Pout/Mouth area/Mouth").GetComponent<RectTransform>().anchorMax.y>.9f,"Spirit yawns");
+        Require(Mathf.DeltaAngle(0,rightWing.localEulerAngles.z)>15,"Spirit stretches wings while yawning");
+        home.SamplePose(12);
+        Require(Mathf.DeltaAngle(0,leftWing.localEulerAngles.z)>8 &&
+                Mathf.DeltaAngle(0,rightWing.localEulerAngles.z)<-8,"Spirit folds wings while sleeping");
+        Require(face.transform.Find("Dream").GetComponent<CanvasGroup>().alpha>.8f,"Spirit naps");
+        home.SamplePose(19);
+        Require(face.transform.Find("Joy").GetComponent<CanvasGroup>().alpha>.9f,"Spirit smiles");
+        home.SamplePose(24);
+        Require(Quaternion.Angle(leftWing.localRotation,Quaternion.identity)<.1f &&
+                Quaternion.Angle(rightWing.localRotation,Quaternion.identity)<.1f,"Wings return to rest");
+        Require(face.transform.Find("Joy").GetComponent<CanvasGroup>().alpha==0,"Spirit returns to rest");
+        var parts=UnityEngine.Object.FindObjectsOfType<RectTransform>();
+        var branches=parts.Where(r=>r.name=="Leaves").OrderBy(r=>r.position.x).ToArray();
+        var flowers=parts.Where(r=>r.name=="Path flowers").OrderBy(r=>r.position.x).ToArray();
+        Require(branches.Length==2 && flowers.Length==4,"Menu foliage");
+        float Tilt(RectTransform r) => Mathf.DeltaAngle(0,r.localEulerAngles.z);
+        double period=OzTheme.Current.GrassBreeze.length;
+        home.SamplePose(.14*period);
+        Require(Tilt(branches[0])>1 && Mathf.Abs(Tilt(branches[1]))<.01f &&
+            flowers.All(r=>Mathf.Abs(Tilt(r))<.01f),"Wind starts at left");
+        home.SamplePose(.26*period);
+        Require(Tilt(flowers[0])<-.4f && Mathf.Abs(Tilt(flowers[3]))<.05f,"Wind reaches near flowers first");
+        home.SamplePose(.41*period);
+        Require(branches.All(r=>Tilt(r)>1 && Tilt(r)<1.5f) &&
+            flowers.All(r=>Tilt(r)<-1.5f && Tilt(r)>-2.2f),"Hanging and upright plants lean right together");
+        home.SamplePose(.224*period);
+        float lull=Tilt(branches[0]);
+        home.SamplePose(.304*period);
+        Require(lull>0 && Tilt(branches[0])>lull+.15f,"Leaves sway while leaning");
+        home.SamplePose(.62*period);
+        Require(Tilt(branches[0])<-.08f && Tilt(branches[0])>-.25f && Tilt(branches[1])>1,
+            "Left branch rebounds while right remains tilted");
+        home.SamplePose(.70*period);
+        Require(Mathf.Abs(Tilt(branches[0]))<.01f && Tilt(branches[1])>1 &&
+            Tilt(flowers[0])>Tilt(flowers[3]),"Wind releases from left to right");
+        home.SamplePose(.99*period);
+        Require(branches.Concat(flowers).All(r=>Mathf.Abs(Tilt(r))<.01f),"Wind rests before loop");
+        double thirdStart=period*1.72+.72+1.85;
+        home.SamplePose(thirdStart+period*1.19*.16);
+        Require(Tilt(branches[1])<-.5f && Tilt(flowers[3])>.5f &&
+            Mathf.Abs(Tilt(branches[0]))<.01f,"Reverse gust starts at right");
+        home.SamplePose(thirdStart+period*1.19*.74);
+        Require(Mathf.Abs(Tilt(branches[1]))<.01f && Tilt(branches[0])<-.5f,
+            "Reverse gust releases right first");
+        Canvas.ForceUpdateCanvases();
+        var meadow=UnityEngine.Object.FindObjectOfType<TitleMeadow>();
+        Require(meadow && meadow.mainTexture==OzTheme.Current.TitleMeadow.texture &&
+            !meadow.raycastTarget && meadow.TryGetComponent<CanvasRenderer>(out var meadowRenderer) &&
+            meadowRenderer.GetMesh() is Mesh lawn && lawn.vertexCount>4,"Visible menu meadow mesh");
+        var branch=branches[0];
+        var grass=parts.First(r=>r.name=="Meadow wind");
+        const double start=.31;
+        home.SamplePose(start);
+        var branchStart=branch.localRotation;
+        var grassStart=grass.localRotation;
+        home.SamplePose(start+.04);
+        Require(Quaternion.Angle(branchStart,branch.localRotation)>.1f &&
+            Quaternion.Angle(grassStart,grass.localRotation)>.1f,"Continuous branch and grass motion");
         Capture("home-shine");
     }
 

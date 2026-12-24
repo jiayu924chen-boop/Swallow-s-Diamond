@@ -19,7 +19,9 @@ public sealed partial class DiamondLevelEditorWindow : EditorWindow
     private Vector2 libraryScroll, inspectorScroll, logScroll, editScroll, testScroll;
     private string[] paths = Array.Empty<string>();
     private string message = "";
-    private string lastDragCell = "";
+    [SerializeField] private bool fitBoard = true;
+    private int dragControl, dragTool;
+    private Vector2Int anchor, lastCell;
     private const string MenuPath = "Tools/Swallow Diamond/关卡编辑器（独立试玩）";
     private static string RecoveryPath => Path.GetFullPath("Library/DiamondLevelEditor/draft.json");
 
@@ -40,6 +42,7 @@ public sealed partial class DiamondLevelEditorWindow : EditorWindow
 
     private void OnEnable()
     {
+        wantsMouseMove = true;
         Undo.undoRedoPerformed += OnUndo;
         RefreshFiles();
         if (draft == null)
@@ -167,6 +170,7 @@ public sealed partial class DiamondLevelEditorWindow : EditorWindow
     private void OnGUI()
     {
         if (draft == null) return;
+        if (Event.current.type == EventType.MouseMove) Repaint();
         HandleKeys();
         DrawHeader();
         EditorGUILayout.BeginHorizontal();
@@ -198,7 +202,7 @@ public sealed partial class DiamondLevelEditorWindow : EditorWindow
             if (GUILayout.Button("导出 JSON…", EditorStyles.toolbarButton)) Export();
         }
         EditorGUILayout.EndHorizontal();
-        EditorGUILayout.HelpBox("编辑器沙盒：直接复用游戏移动规则，无需进入 Play Mode。不会加载主场景、推进章节或修改玩家进度。", MessageType.None);
+        EditorGUILayout.HelpBox("选择模式：拖钻石改起点，拖目标色条或右键点格设目标。添加模式：从起点拖到目标。数字 1–5 切工具，Esc 返回选择。", MessageType.None);
     }
 
     private void DrawLibrary()
@@ -245,9 +249,11 @@ public sealed partial class DiamondLevelEditorWindow : EditorWindow
             else Change("调整棋盘尺寸", () => { draft.rows = rows; draft.cols = cols; });
         }
         GUILayout.FlexibleSpace();
-        GUILayout.Label("格大小", GUILayout.Width(42)); cellSize = EditorGUILayout.Slider(cellSize, 20, 64, GUILayout.Width(150));
+        GUILayout.Label("格大小", GUILayout.Width(42)); float size = EditorGUILayout.Slider(cellSize, 20, 64, GUILayout.Width(150));
+        if (size != cellSize) { cellSize = size; fitBoard = false; }
+        fitBoard = GUILayout.Toggle(fitBoard, "自动适配", "Button", GUILayout.Width(80));
         EditorGUILayout.EndHorizontal();
-        tool = GUILayout.Toolbar(tool, new[] { "选择", "添加钻石", "设置起点", "设置目标", "删除" });
+        tool = GUILayout.Toolbar(tool, new[] { "1  选择 / 拖动", "2  添加钻石", "3  设置起点", "4  设置目标", "5  删除" });
         string error = DiamondLevelEditorFiles.Validate(draft);
         string warning = error == "" ? DiamondLevelEditorFiles.Warning(draft) : "";
         if (error != "") EditorGUILayout.HelpBox(error, MessageType.Warning);
@@ -294,7 +300,21 @@ public sealed partial class DiamondLevelEditorWindow : EditorWindow
     private void HandleKeys()
     {
         Event e = Event.current;
-        if (e.type != EventType.KeyDown || EditorGUIUtility.editingTextField || session == null || e.control || e.command || e.alt) return;
+        if (e.type != EventType.KeyDown || EditorGUIUtility.editingTextField || e.control || e.command || e.alt) return;
+        if (e.keyCode == KeyCode.Escape)
+        {
+            CancelDrag();
+            tool = 0;
+            e.Use(); Repaint(); return;
+        }
+        if (GUIUtility.hotControl != 0) return;
+        int shortcut = (int)e.keyCode - (int)KeyCode.Alpha1;
+        if (shortcut >= 0 && shortcut <= 4)
+        {
+            tool = shortcut;
+            e.Use(); Repaint(); return;
+        }
+        if (session == null) return;
         switch (e.keyCode)
         {
             case KeyCode.UpArrow: case KeyCode.W: Move(-1, 0); break;

@@ -24,9 +24,28 @@ public sealed partial class DiamondLevelEditorWindow
         int cols = testing ? session.Board.cols : draft.cols;
         Vector2 scroll = testing ? testScroll : editScroll;
         Rect viewport = GUILayoutUtility.GetRect(100, 100, GUILayout.ExpandWidth(true), GUILayout.ExpandHeight(true));
-        float pitch = cellSize + 3;
+        float size = fitBoard
+            ? Mathf.Clamp(Mathf.Floor(Mathf.Min((viewport.width - 14) / cols, (viewport.height - 14) / rows)) - 3, 24, 64)
+            : cellSize;
+        float pitch = size + 3;
+        int control = GUIUtility.GetControlID(FocusType.Passive);
+        bool inside = viewport.Contains(Event.current.mousePosition);
         Rect content = new Rect(0, 0, cols * pitch + 12, rows * pitch + 12);
+        if (content.width <= viewport.width && content.height <= viewport.height)
+        {
+            viewport.position += (viewport.size - content.size) * .5f;
+            viewport.size = content.size;
+            scroll = Vector2.zero;
+        }
         scroll = GUI.BeginScrollView(viewport, scroll, content);
+        Event e = Event.current;
+        Vector2 pointer = e.mousePosition - Vector2.one * 6;
+        int row = Mathf.FloorToInt(pointer.y / pitch), col = Mathf.FloorToInt(pointer.x / pitch);
+        bool hover = inside && row >= 0 && row < rows && col >= 0 && col < cols;
+        GUIStyle numberStyle = new GUIStyle(EditorStyles.centeredGreyMiniLabel) { fontSize = size < 30 ? 8 : 11 };
+        numberStyle.normal.textColor = Color.white;
+        GUIStyle coordStyle = new GUIStyle(EditorStyles.miniLabel) { fontSize = 8 };
+        coordStyle.normal.textColor = new Color(.8f, .85f, .85f);
         // Cull large boards while retaining their scrollable 99x99 coordinate range.
         int minRow = Mathf.Max(0, Mathf.FloorToInt(scroll.y / pitch) - 1);
         int maxRow = Mathf.Min(rows - 1, Mathf.CeilToInt((scroll.y + viewport.height) / pitch));
@@ -35,7 +54,7 @@ public sealed partial class DiamondLevelEditorWindow
         for (int r = minRow; r <= maxRow; r++)
         for (int c = minCol; c <= maxCol; c++)
         {
-            Rect rect = new Rect(6 + c * pitch, 6 + r * pitch, cellSize, cellSize);
+            Rect rect = new Rect(6 + c * pitch, 6 + r * pitch, size, size);
             CellData cell = testing ? session.Board.cells[r * cols + c] : null;
             Color bg = cell == null || string.IsNullOrEmpty(cell.color) ? new Color(.27f, .30f, .30f) : Color.Lerp(DisplayColor(cell.color), Color.gray, .3f);
             EditorGUI.DrawRect(rect, bg);
@@ -64,31 +83,24 @@ public sealed partial class DiamondLevelEditorWindow
                 }
                 if (p.targetRow == r && p.targetCol == c) DrawTarget(rect, p.id, p.color, targetIndex++, ref targets);
             }
-            GUIStyle numberStyle = new GUIStyle(EditorStyles.centeredGreyMiniLabel) { fontSize = cellSize < 30 ? 8 : 11 };
-            numberStyle.normal.textColor = Color.white;
             if (numbers != "") GUI.Label(rect, new GUIContent(numbers, "钻石编号:剩余步数 " + numbers), numberStyle);
-            GUIStyle coordStyle = new GUIStyle(EditorStyles.miniLabel) { fontSize = 8 };
-            coordStyle.normal.textColor = new Color(.8f, .85f, .85f);
-            if (cellSize >= 32) GUI.Label(new Rect(rect.x + 2, rect.y, rect.width, 10), r + "," + c, coordStyle);
+            if (size >= 32) GUI.Label(new Rect(rect.x + 2, rect.y, rect.width, 10), r + "," + c, coordStyle);
             if (cell != null && showDebug)
                 GUI.Label(new Rect(rect.x, rect.yMax - 13, rect.width, 13), new GUIContent(cell.owner + "/" + cell.firstOwner, "owner / firstOwner"), numberStyle);
-            Event e = Event.current;
-            string key = (testing ? "T" : "E") + r + "," + c;
-            if (rect.Contains(e.mousePosition) && e.button == 0 && (e.type == EventType.MouseDown || e.type == EventType.MouseDrag))
+            if (!testing && selected < draft.carpets.Count && selected >= 0)
             {
-                bool down = e.type == EventType.MouseDown;
-                if (down || lastDragCell != key)
-                {
-                    lastDragCell = key;
-                    GUI.FocusControl(null);
-                    if (testing) TestCell(r, c, down); else if (down) EditCell(r, c);
-                    e.Use(); Repaint();
-                }
+                CarpetSave chosen = draft.carpets[selected];
+                if (chosen.targetRow == r && chosen.targetCol == c)
+                    Outline(new Rect(rect.x + 2, rect.yMax - 8, rect.width - 4, 8), Color.white);
             }
+            if (hover && row == r && col == c) Outline(rect, Color.yellow);
+            if (!testing && dragControl == control && anchor == new Vector2Int(c, r))
+                Outline(rect, Color.cyan);
         }
+        HandleBoardPointer(testing, control, hover, row, col, pointer.y - row * pitch >= size - 9);
         GUI.EndScrollView();
         if (testing) testScroll = scroll; else editScroll = scroll;
-        GUILayout.Label("左上 (0,0) · 编号:步数 · 底边色条=目标" + (testing && showDebug ? " · 归属/首归属" : ""), EditorStyles.miniLabel);
+        GUILayout.Label((hover ? $"({row},{col})" : "左上 (0,0)") + " · 编号:步数 · 底边色条=目标" + (testing && showDebug ? " · 归属/首归属" : ""), EditorStyles.miniLabel);
         EditorGUILayout.EndVertical();
     }
 
@@ -107,45 +119,90 @@ public sealed partial class DiamondLevelEditorWindow
         GUI.Label(new Rect(rect.xMax - 14, rect.y, 14, 14), new GUIContent("T", "目标" + targets), EditorStyles.miniLabel);
     }
 
+    private void CancelDrag()
+    {
+        if (dragControl != 0 && GUIUtility.hotControl == dragControl) GUIUtility.hotControl = 0;
+        dragControl = 0;
+    }
+
+    private void OnLostFocus() => CancelDrag();
+
+    private void HandleBoardPointer(bool testing, int control, bool hover, int r, int c, bool bottom)
+    {
+        Event e = Event.current;
+        Vector2Int cell = new Vector2Int(c, r);
+        if (hover && e.type == EventType.MouseDown && GUIUtility.hotControl == 0 &&
+            (e.button == 0 || (!testing && e.button == 1)))
+        {
+            GUI.FocusControl(null);
+            anchor = lastCell = cell;
+            dragTool = e.button == 1 ? 3 : tool;
+            GUIUtility.hotControl = dragControl = control;
+            if (testing) TestCell(r, c);
+            else if (dragTool == 0)
+            {
+                var starts = draft.carpets.FindAll(p => p.row == r && p.col == c);
+                var targets = draft.carpets.FindAll(p => p.targetRow == r && p.targetCol == c);
+                bool target = targets.Count > 0 && (bottom || starts.Count == 0);
+                var hits = target ? targets : starts;
+                if (hits.Count > 0)
+                {
+                    int current = hits.IndexOf(draft.carpets[selected]);
+                    selected = draft.carpets.IndexOf(hits[(current + 1) % hits.Count]);
+                    dragTool = target ? 3 : 2;
+                    inspectorScroll = Vector2.zero;
+                }
+            }
+        }
+        else if (dragControl == control && GUIUtility.hotControl == control &&
+                 (e.type == EventType.MouseDrag || e.type == EventType.MouseUp))
+        {
+            bool release = e.type == EventType.MouseUp;
+            if (release) CancelDrag();
+            if (hover && testing && cell != lastCell)
+            {
+                lastCell = cell;
+                session.DragTo(testSelected, r, c);
+            }
+            else if (hover && release && !testing) EditCell(r, c);
+        }
+        else return;
+        e.Use(); Repaint();
+    }
+
     private void EditCell(int r, int c)
     {
-        int[] hits = draft.carpets.Select((p, i) => new { p, i }).Where(x => x.p.row == r && x.p.col == c).Select(x => x.i).ToArray();
-        if (tool == 0)
-        {
-            if (hits.Length > 0) selected = hits[(Array.IndexOf(hits, selected) + 1) % hits.Length];
-            else { int target = draft.carpets.FindIndex(p => p.targetRow == r && p.targetCol == c); if (target >= 0) selected = target; }
-        }
-        else if (tool == 1)
+        if (dragTool == 1)
         {
             if (draft.carpets.Count >= Math.Min(99, draft.rows * draft.cols)) { message = "已达到游戏钻石数量上限"; return; }
             Change("添加钻石", () => {
-                draft.carpets.Add(new CarpetSave { id = draft.carpets.Count + 1, row = r, col = c, targetRow = r, targetCol = c,
+                draft.carpets.Add(new CarpetSave { id = draft.carpets.Count + 1, row = anchor.y, col = anchor.x, targetRow = r, targetCol = c,
                     color = DiamondLevelEditorSession.Palette[draft.carpets.Count % DiamondLevelEditorSession.Palette.Length] });
                 selected = draft.carpets.Count - 1;
             });
             GUIUtility.ExitGUI();
         }
-        else if (tool == 4 && hits.Length > 0)
+        else if (dragTool == 4 && anchor == new Vector2Int(c, r))
         {
+            int[] hits = draft.carpets.Select((p, i) => new { p, i }).Where(x => x.p.row == r && x.p.col == c).Select(x => x.i).ToArray();
+            if (hits.Length == 0) return;
             int remove = hits.Contains(selected) ? selected : hits[0];
             Change("删除钻石", () => draft.carpets.RemoveAt(remove)); GUIUtility.ExitGUI();
         }
-        else if ((tool == 2 || tool == 3) && draft.carpets.Count > 0)
+        else if ((dragTool == 2 || dragTool == 3) && draft.carpets.Count > 0)
         {
+            CarpetSave p = draft.carpets[selected];
+            if (dragTool == 2 ? p.row == r && p.col == c : p.targetRow == r && p.targetCol == c) return;
             Change("设置钻石坐标", () => {
-                CarpetSave p = draft.carpets[selected];
-                if (tool == 2) { p.row = r; p.col = c; } else { p.targetRow = r; p.targetCol = c; }
+                if (dragTool == 2) { p.row = r; p.col = c; } else { p.targetRow = r; p.targetCol = c; }
             });
         }
     }
 
-    private void TestCell(int r, int c, bool down)
+    private void TestCell(int r, int c)
     {
-        if (down)
-        {
-            int[] hits = session.Board.carpets.Select((p, i) => new { p, i }).Where(x => x.p.row == r && x.p.col == c).Select(x => x.i).ToArray();
-            if (hits.Length > 0) { testSelected = hits[(Array.IndexOf(hits, testSelected) + 1) % hits.Length]; return; }
-        }
+        int[] hits = session.Board.carpets.Select((p, i) => new { p, i }).Where(x => x.p.row == r && x.p.col == c).Select(x => x.i).ToArray();
+        if (hits.Length > 0) { testSelected = hits[(Array.IndexOf(hits, testSelected) + 1) % hits.Length]; return; }
         if (testSelected < 0 || testSelected >= session.Board.carpets.Count) return;
         Carpet p = session.Board.carpets[testSelected];
         session.Move(testSelected, r - p.row, c - p.col);
@@ -183,6 +240,19 @@ public sealed partial class DiamondLevelEditorWindow
                 });
             }
             string[] colors = draft.carpets.Select(x => x.color).Concat(DiamondLevelEditorSession.Palette).Distinct().ToArray();
+            EditorGUILayout.BeginHorizontal();
+            foreach (string swatch in colors.Take(7))
+            {
+                Rect chip = GUILayoutUtility.GetRect(20, 22, GUILayout.ExpandWidth(true));
+                if (GUI.Button(chip, new GUIContent("", swatch + " · Shift 点击设为借道颜色")))
+                {
+                    bool passMode = Event.current.shift;
+                    Change("选择色块", () => { if (passMode) p.passColor = swatch; else p.color = swatch; });
+                }
+                EditorGUI.DrawRect(new Rect(chip.x + 3, chip.y + 3, chip.width - 6, chip.height - 6), DisplayColor(swatch));
+                if (p.color == swatch) Outline(chip, Color.white);
+            }
+            EditorGUILayout.EndHorizontal();
             string[] options = new[] { "选择已有颜色…" }.Concat(colors).ToArray();
             int colorChoice = EditorGUILayout.Popup("使用已有颜色", 0, options);
             if (colorChoice > 0) Change("选择已有颜色", () => p.color = colors[colorChoice - 1]);

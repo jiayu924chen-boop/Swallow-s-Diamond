@@ -44,6 +44,23 @@ internal sealed class DiamondLevelEditorSession
         Status = Board.victory ? "初始布局已经胜利" : "试玩已重置，选择钻石后用方向键、WASD 或相邻格移动";
     }
 
+    internal void DragTo(int index, int row, int col)
+    {
+        if (Board == null || index < 0 || index >= Board.carpets.Count ||
+            row < 0 || row >= Board.rows || col < 0 || col >= Board.cols) return;
+        Carpet piece = Board.carpets[index];
+        int dr = row - piece.row, dc = col - piece.col;
+        if (dr != 0 && dc != 0) return;
+        int steps = Math.Abs(dr) + Math.Abs(dc);
+        for (int i = 0; i < steps; i++)
+        {
+            int oldRow = piece.row, oldCol = piece.col;
+            if (!Move(index, Math.Sign(dr), Math.Sign(dc))) break;
+            // A group action can succeed while the dragged member is blocked.
+            if (piece.row == oldRow && piece.col == oldCol) break;
+        }
+    }
+
     internal bool Move(int index, int deltaRow, int deltaCol)
     {
         if (Board == null || index < 0 || index >= Board.carpets.Count) return false;

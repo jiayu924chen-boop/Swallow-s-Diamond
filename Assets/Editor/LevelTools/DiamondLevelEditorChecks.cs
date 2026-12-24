@@ -47,6 +47,12 @@ public static class DiamondLevelEditorChecks
         definition.carpets[0].length = 3; session.Restart(definition);
         Require(session.Board.carpets[0].length == 3, "Unsaved edits apply directly to the next test");
         Require(!session.Move(0, 2, 0) && session.ActionCount == 0, "Nonadjacent test input cannot bypass the controller's movement guard");
+        session.DragTo(0, 2, 2);
+        Require(session.ActionCount == 0, "Dragging diagonally does not invent a path");
+        session.DragTo(0, 4, 1);
+        Require(session.ActionCount == 3 && session.Board.carpets[0].row == 3, "Fast drag stops when steps run out");
+        session.UndoAction();
+        Require(session.Board.carpets[0].row == 2 && session.Board.carpets[0].length == 1, "Drag remains undoable per cell");
     }
 
     private static void BorrowDependencies()
