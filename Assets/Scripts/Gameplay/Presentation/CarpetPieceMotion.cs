@@ -29,6 +29,13 @@ public sealed class CarpetPieceMotion : MonoBehaviour
         }
     }
 
+    // Keep the selection scale animation, but never tween behind a held pointer.
+    public void Follow(Vector2 position)
+    {
+        from = to = position;
+        rect.anchoredPosition = position;
+    }
+
     private void Update()
     {
         if (rect == null)

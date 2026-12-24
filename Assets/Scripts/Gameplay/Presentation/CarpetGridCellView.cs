@@ -1,7 +1,7 @@
 using UnityEngine;
 using UnityEngine.EventSystems;
 
-public sealed class CarpetGridCellView : MonoBehaviour, IPointerDownHandler, IDragHandler, IPointerUpHandler
+public sealed class CarpetGridCellView : MonoBehaviour, IPointerDownHandler, IDragHandler, IPointerUpHandler, IInitializePotentialDragHandler
 {
     private CarpetGridGame game;
     private int row;
@@ -19,8 +19,14 @@ public sealed class CarpetGridCellView : MonoBehaviour, IPointerDownHandler, IDr
         game.OnCellPointerDown(row, col, eventData);
     }
 
+    public void OnInitializePotentialDrag(PointerEventData eventData)
+    {
+        eventData.useDragThreshold = false;
+    }
+
     public void OnDrag(PointerEventData eventData)
     {
+        if (game.TryDragSpirit(row, col, eventData)) return;
         GameObject hit = eventData.pointerCurrentRaycast.gameObject;
         CarpetGridCellView target = hit != null ? hit.GetComponentInParent<CarpetGridCellView>() : null;
         if (target != null && target.game == game)

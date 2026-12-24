@@ -371,6 +371,17 @@ public static class DiamondPlayModeSmoke
             Require((bool)Get(state, "pointerDown"), "Crossing drag threshold keeps the diamond selected");
             var otherPointer = new PointerEventData(EventSystem.current) { pointerId = 2, position = Vector2.one };
             var game = board.GetComponentInParent<CarpetGridGame>();
+            if ((bool)Get(game, "gardenBoard"))
+            {
+                var render = game.GetType().GetMethod("RenderBoard", Fields);
+                render.Invoke(game, null);
+                var held = (RectTransform)board.GetChild(1).Find("Carpet #1");
+                var before = RectTransformUtility.WorldToScreenPoint(null, held.position);
+                mouse.Point(0, 1, offset: EventSystem.current.pixelDragThreshold + 5);
+                var after = RectTransformUtility.WorldToScreenPoint(null, held.position);
+                Require(Mathf.Abs(after.x - before.x - 4f) < .5f && (int)Get(piece, "row") == 0,
+                    "Held spirit follows a small pointer delta without committing a step");
+            }
             game.OnCellDrag(2, 1, otherPointer);
             game.OnCellPointerUp(otherPointer);
             Require((bool)Get(state, "pointerDown") && (int)Get(piece, "row") == 0,

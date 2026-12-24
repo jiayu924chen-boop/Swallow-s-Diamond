@@ -390,6 +390,7 @@ public sealed partial class CarpetGridGame
             view.motion.Play(start, settled, moved ? duration : MoveAnimationDuration,
                 selected ? ActiveCarpetScale : 1f, visualConfig != null ? visualConfig.movementEase : null);
         }
+        if (gardenBoard && selected) view.motion.Follow(settled + spiritOffset);
         view.row = carpet.row;
         view.col = carpet.col;
         view.position = settled;

@@ -9,6 +9,41 @@ public sealed partial class CarpetGridGame
     private int activePointerId;
     private Vector2 pressPosition;
     private Vector2Int? blockedStep;
+    private Vector2 spiritOffset;
+
+    // The pressed cell keeps receiving drag events even between raycast targets.
+    public bool TryDragSpirit(int originRow, int originCol, PointerEventData data)
+    {
+        if (!gardenBoard) return false;
+        if (!state.pointerDown || data.pointerId != activePointerId || state.victory ||
+            CarpetLevelFlow.IsTransitioning) return true;
+
+        if (!RectTransformUtility.ScreenPointToLocalPointInRectangle(boardContent, pressPosition,
+                data.pressEventCamera, out var start) ||
+            !RectTransformUtility.ScreenPointToLocalPointInRectangle(boardContent, data.position,
+                data.pressEventCamera, out var current)) return true;
+
+        var grid = boardContent.GetComponent<UnityEngine.UI.GridLayoutGroup>();
+        float pitch = grid.cellSize.x + grid.spacing.x;
+        if (pitch <= 0f) return true;
+        Vector2 delta = current - start;
+        if (showingGuide && Journey.Step == 3) delta.x = 0f;
+        int row = Mathf.Clamp(originRow - Mathf.RoundToInt(delta.y / pitch), 0, state.rows - 1);
+        int col = Mathf.Clamp(originCol + Mathf.RoundToInt(delta.x / pitch), 0, state.cols - 1);
+        OnCellDrag(row, col, data);
+        if (!state.pointerDown || state.victory) return true;
+        var carpet = GetActiveCarpet();
+        if (carpet == null) return true;
+
+        // Only preview movement inside the legal cell. Blocked moves cannot cross its edge.
+        Vector2 residual = delta + CellVisualOffset(originRow, originCol, carpet.row, carpet.col, pitch);
+        float limit = pitch * .5f;
+        spiritOffset = new Vector2(Mathf.Clamp(residual.x, -limit, limit), Mathf.Clamp(residual.y, -limit, limit));
+        if (pieceVisuals.TryGetValue(carpet.id, out var view) && view.selected &&
+            view.row == carpet.row && view.col == carpet.col)
+            view.motion.Follow(view.position + spiritOffset);
+        return true;
+    }
 
     public void OnCellPointerDown(int row, int col, PointerEventData eventData)
     {
@@ -112,6 +147,7 @@ public sealed partial class CarpetGridGame
 
     private void ResetDrag()
     {
+        spiritOffset = Vector2.zero;
         state.activeId = 0;
         state.pointerDown = false;
         state.dragging = false;
