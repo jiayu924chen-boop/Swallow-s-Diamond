@@ -37,30 +37,30 @@ public sealed partial class CarpetLevelMenu
             return;
         }
         int count=!Journey.Started?2:Journey.Done==0?4:5;
-        const float menuHeight=.43f;
-        float length=Mathf.Max(menuHeight,count*40f/Mathf.Max(1,Screen.safeArea.height));
-        page.Scroll(.49f,menuHeight,length,1,p=>{});
-        float y=count==2?.125f:.015625f;
-        // Binary fractions keep matching hit areas identical after anchor conversion.
-        const float height=.1875f;
+        const float menuHeight=.514f;
+        // Binary fractions keep all hit areas equal after anchor conversion.
+        const float height=.171875f, step=.203125f;
+        float length=Mathf.Max(menuHeight,48f/(height*Mathf.Max(1,Screen.safeArea.height)));
+        page.Scroll(.456f,menuHeight,length,1,p=>{});
+        float y=count==2?.2109375f:count==4?.109375f:.0078125f;
         if(Journey.Started)
         {
             bool complete=Journey.Done==Journey.Last;
             page.DuskRow(complete?"已全部通关":"继续游戏",ContinueRun,y,height,true,
                 complete?null:"第 "+(Journey.Done+1)+" 关");
-            y+=.203125f;
+            y+=step;
         }
         page.DuskRow("开始游戏",ConfirmNew,y,height,true);
-        y+=height;
+        y+=step;
         if(Journey.Done>0)
         {
             page.DuskRow("教程",Lessons,y,height,true);
-            y+=height;
+            y+=step;
         }
         if(Journey.Started)
         {
             page.DuskRow("选择关卡",()=>SelectStage(Mathf.Min(Journey.Last,Journey.Done+1)),y,height,true);
-            y+=height;
+            y+=step;
         }
         page.DuskRow("设置",Preferences,y,height,true);
         page.EndScroll();

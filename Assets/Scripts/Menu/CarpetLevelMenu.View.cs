@@ -737,21 +737,6 @@ public sealed partial class CarpetLevelMenu
         rect.offsetMax = new Vector2(-inset, -inset);
     }
 
-    private static Font LoadUiFont()
-    {
-        string[] candidates =
-        {
-            "Microsoft YaHei UI",
-            "Microsoft YaHei",
-            "SimHei",
-            "Noto Sans CJK SC",
-            "Arial"
-        };
-
-        Font font = Font.CreateDynamicFontFromOSFont(candidates, 16);
-        return font != null ? font : Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-    }
-
     private static Color ParseColor(string value, Color fallback)
     {
         if (!string.IsNullOrEmpty(value) && ColorUtility.TryParseHtmlString(value, out Color parsed))

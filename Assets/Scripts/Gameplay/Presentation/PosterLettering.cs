@@ -6,21 +6,12 @@ using UnityEngine.UI;
 [RequireComponent(typeof(Text))]
 public sealed class PosterLettering : BaseMeshEffect
 {
-    static Font latin, chinese;
     readonly List<UIVertex> source = new List<UIVertex>();
     readonly UIVertex[] quad = new UIVertex[4];
 
     public static void Apply(Text label, bool onScene = false)
     {
-        bool english = JourneyText.English;
-        if (english && !latin)
-            latin = Font.CreateDynamicFontFromOSFont(new[] {
-                "Impact", "Roboto Condensed", "Arial Black", "Arial" }, 32);
-        if (!english && !chinese)
-            chinese = Font.CreateDynamicFontFromOSFont(new[] {
-                "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", "SimHei", "Arial" }, 32);
-        Font face = english ? latin : chinese;
-        if (face) label.font = face;
+        label.font = FlowPanel.JourneyFont;
         label.fontStyle = FontStyle.Bold;
         label.text = label.text.ToUpperInvariant();
         label.gameObject.AddComponent<PosterLettering>();

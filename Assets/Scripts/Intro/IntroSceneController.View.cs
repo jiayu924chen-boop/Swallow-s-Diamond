@@ -24,7 +24,7 @@ public sealed partial class IntroSceneController
 
         IntroView view = Instantiate(prefab, transform, false).GetComponent<IntroView>();
         foreach (Text label in view.GetComponentsInChildren<Text>(true))
-            if (label.font == null) label.font = uiFont;
+            label.font = uiFont;
         videoImage = view.videoImage;
         videoRect = videoImage.rectTransform;
         titleLayer = view.titleLayer;
@@ -146,7 +146,7 @@ public sealed partial class IntroSceneController
         }
         else
         {
-            Text logoText = AddText(logoRect, "SWALLOW'S\nDIAMOND", 72, FontStyle.Bold, Color.black);
+            Text logoText = AddText(logoRect, "SPIRIT\nTRAIL", 72, FontStyle.Bold, Color.black);
             logoText.alignment = TextAnchor.MiddleCenter;
             Fit(logoText.rectTransform, 0f);
         }

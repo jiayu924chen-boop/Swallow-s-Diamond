@@ -229,60 +229,37 @@ internal sealed partial class FlowPanel
         return Color.HSVToRGB((index/4*.618f)%1,.55f,1);
     }
 
-    // Each route contributes at most one blossom per tile, including free crossings.
+    // Crossings never add or replace the first spirit's blossom.
     internal static void Trails(BoardState board,Func<int,RectTransform> layer,int activeId=0)
     {
-        var visits=new Dictionary<int,List<int>>();
         var flowers=new Dictionary<int,int>();
-        int focus=-1;
+        bool focused=false;
         foreach(var p in board.carpets)
         {
             if(!p.alive)continue;
             int index=FlowerIndex(board,p);
             if(index<0)continue;
-            flowers[p.id]=index;
-            if(p.id==activeId)focus=p.id;
-            foreach(var step in p.history)
-            {
-                Visit(step.fromRow*board.cols+step.fromCol);
-                Visit(step.toRow*board.cols+step.toCol);
-            }
-            void Visit(int cell)
-            {
-                if(!visits.TryGetValue(cell,out var ids))visits[cell]=ids=new List<int>();
-                if(!ids.Contains(p.id))ids.Add(p.id);
-            }
+            if(p.id==activeId)focused=true;
+            if(p.history.Count>0)flowers[p.id]=index;
         }
-        foreach(var entry in visits)
+
+        if(flowers.Count==0)return;
+        foreach(var cell in board.cells)
         {
-            var root=layer(entry.Key);
+            if(!flowers.TryGetValue(cell.firstOwner,out int index))continue;
+            var root=layer(cell.row*board.cols+cell.col);
             if(!root)continue;
-            var ids=entry.Value;
-            bool highlighted=ids.Contains(focus);
-            int n=highlighted?1:ids.Count;
-            int cols=Mathf.CeilToInt(Mathf.Sqrt(n));
-            int rows=(n+cols-1)/cols;
-            float size=highlighted?.66f:n==1?.43f:.87f/cols;
-            for(int i=0;i<n;i++)
-            {
-                int id=highlighted?focus:ids[i];
-                int index=flowers[id];
-                int inRow=Mathf.Min(cols,n-i/cols*cols);
-                float x=.5f+(i%cols-(inRow-1)*.5f)*size*.91f;
-                float y=.5f+(i/cols-(rows-1)*.5f)*size*.85f;
-                if(n==2)y+=i==0?-.10f:.10f;
-                var color=Petals(index);
-                if(focus>=0 && !highlighted)color.a=.21f;
-                var flower=i<root.childCount?root.GetChild(i).GetComponent<Image>():
-                    Icon(root,Blossom(index),0,0,1,1,color);
-                flower.gameObject.SetActive(true);
-                flower.sprite=Blossom(index);
-                flower.color=color;
-                var center=new Vector2(x,1-y);
-                flower.rectTransform.anchorMin=center-Vector2.one*(size*.5f);
-                flower.rectTransform.anchorMax=center+Vector2.one*(size*.5f);
-            }
-            for(int i=n;i<root.childCount;i++)root.GetChild(i).gameObject.SetActive(false);
+            bool highlighted=focused && cell.firstOwner==activeId;
+            float size=highlighted?.66f:.43f;
+            var color=Petals(index);
+            if(focused && !highlighted)color.a=.21f;
+            var sprite=Blossom(index);
+            var flower=root.childCount>0?root.GetChild(0).GetComponent<Image>():
+                Icon(root,sprite,0,0,1,1,color);
+            flower.sprite=sprite;
+            flower.color=color;
+            flower.rectTransform.anchorMin=Vector2.one*((1-size)*.5f);
+            flower.rectTransform.anchorMax=Vector2.one*((1+size)*.5f);
         }
     }
 

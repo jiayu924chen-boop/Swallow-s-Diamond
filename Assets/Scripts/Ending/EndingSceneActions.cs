@@ -20,7 +20,7 @@ public sealed class EndingSceneActions : MonoBehaviour
     private void Awake()
     {
         NormalizeEventSystems();
-        ApplyFont(LoadUiFont());
+        ApplyFont(FlowPanel.JourneyFont);
         BindSinglePage();
     }
 
@@ -102,6 +102,10 @@ public sealed class EndingSceneActions : MonoBehaviour
             {
                 if (label.gameObject.name == "Exit Hint")
                 {
+                    label.alignment = TextAnchor.MiddleCenter;
+                    label.resizeTextMaxSize = label.fontSize;
+                    label.resizeTextMinSize = 12;
+                    label.resizeTextForBestFit = true;
                     exitHint = label.gameObject;
                     continue;
                 }
@@ -173,7 +177,23 @@ public sealed class EndingSceneActions : MonoBehaviour
         {
             text.alignment = TextAnchor.MiddleCenter;
             text.resizeTextForBestFit = false;
-            text.fontSize = EndingFontSize;
+            // Measure the complete line once so typing never changes the font size.
+            int size = EndingFontSize;
+            if (rect.rect.width > 0 && rect.rect.height > 0)
+            {
+                var settings = text.GetGenerationSettings(rect.rect.size);
+                settings.resizeTextForBestFit = false;
+                settings.horizontalOverflow = HorizontalWrapMode.Wrap;
+                settings.verticalOverflow = VerticalWrapMode.Overflow;
+                while (size > 24)
+                {
+                    settings.fontSize = size;
+                    float height = text.cachedTextGeneratorForLayout.GetPreferredHeight(text.text, settings);
+                    if (height <= rect.rect.height * text.pixelsPerUnit) break;
+                    size--;
+                }
+            }
+            text.fontSize = size;
             text.horizontalOverflow = HorizontalWrapMode.Wrap;
             text.verticalOverflow = VerticalWrapMode.Overflow;
         }
@@ -260,21 +280,6 @@ public sealed class EndingSceneActions : MonoBehaviour
 
         isTyping = false;
         RefreshVisibleLines(true);
-    }
-
-    private static Font LoadUiFont()
-    {
-        string[] candidates =
-        {
-            "Microsoft YaHei UI",
-            "Microsoft YaHei",
-            "SimHei",
-            "Noto Sans CJK SC",
-            "Arial"
-        };
-
-        Font font = Font.CreateDynamicFontFromOSFont(candidates, 16);
-        return font != null ? font : Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
     }
 
     private void NormalizeEventSystems()

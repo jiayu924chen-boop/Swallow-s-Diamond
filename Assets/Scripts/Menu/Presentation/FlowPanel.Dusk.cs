@@ -2,13 +2,13 @@ using System;
 using UnityEngine;
 using UnityEngine.UI;
 
-// Menu-only presentation. Keep the gameplay and pause panels on the shared OZ skin.
+// Shared typography for menus, gameplay and result panels.
 internal sealed partial class FlowPanel
 {
     static readonly Color DuskGold = new Color32(255,228,156,255);
     static readonly Color DuskPaper = new Color32(244,231,218,255);
-    static Font chineseSerif, englishSerif;
     DuskFocus focused;
+    bool hasRows;
 
     internal static Sprite DuskSprite(string part) => Resources.Load<Sprite>("Art/Sprites/Oz/Dusk"+part);
 
@@ -16,7 +16,7 @@ internal sealed partial class FlowPanel
     {
         focused=null;
         var bg=Backdrop(true);
-        bg.sprite=DuskSprite(home?"Home":"Sheet");
+        if(!home) bg.sprite=DuskSprite("Sheet");
         return bg;
     }
 
@@ -29,38 +29,54 @@ internal sealed partial class FlowPanel
     }
 
     public Text DuskText(string value,float x,float y,float w,float h,int size=20,
-        TextAnchor align=TextAnchor.MiddleCenter,bool gold=false)
+        TextAnchor align=TextAnchor.MiddleCenter,bool gold=false,bool action=false,bool targetLabel=false,bool heading=false)
     {
         var t=Label(value,x,y,w,h,gold?DuskGold:DuskPaper);
-        if(!chineseSerif) chineseSerif=Font.CreateDynamicFontFromOSFont(new[]{
-            "Noto Serif SC","Noto Serif CJK SC","Songti SC","SimSun","STSong","PingFang SC","Microsoft YaHei"},32);
-        if(!englishSerif) englishSerif=Font.CreateDynamicFontFromOSFont(new[]{"Georgia","Times New Roman","serif"},32);
-        var face=JourneyText.English && value!="简体中文"?englishSerif:chineseSerif;
-        if(face && face.HasCharacter(face==chineseSerif?'中':'A'))t.font=face;
+        t.alignByGeometry=true;
         t.alignment=align;
-        t.fontStyle=size>=15?FontStyle.Bold:FontStyle.Normal;
-        float scale=Screen.safeArea.width/450f;
-        t.resizeTextMaxSize=Mathf.Max(12,Mathf.RoundToInt(size*scale));
-        var shadow=t.gameObject.AddComponent<Shadow>();
-        shadow.effectColor=new Color32(23,9,30,170);
-        shadow.effectDistance=new Vector2(0,-Mathf.Max(1,scale));
+        heading |= size>=26;
+        bool display=heading || (action && size>=22);
+        if(display)t.font=Skin.headingFont;
+        // Both embedded faces have fixed weights. Synthetic bold closes small counters.
+        t.fontStyle=FontStyle.Normal;
+        t.lineSpacing=action || heading || gold ? 1f : 1.13f;
+        float spacing=heading?.115f:action?.065f:gold?.025f:.035f;
+        if(JourneyText.English)spacing*=.48f;
+        t.gameObject.AddComponent<JourneyLettering>().Bind(root,size,spacing,heading && gold,
+            targetLabel || heading || (action && size>=22));
         return t;
     }
 
     Text Caption(Button b,string text,float x,float y,float w,float h,int size,TextAnchor align,bool gold=false)
     {
-        var t=DuskText(text,x,y,w,h,size,align,gold);
+        var t=DuskText(text,x,y,w,h,size,align,gold,action:true);
         t.rectTransform.SetParent(b.transform,false);
         return t;
     }
 
-    public Button DuskKey(string text,Action run,float y,float x,float w,float h,bool selected=false)
+    public Button DuskKey(string text,Action run,float y,float x,float w,float h,bool selected=false,int size=0)
     {
         var b=Key("",run,y,x,w,h);
         b.name="Action."+text;
         DuskFace(b.image,selected?"Active":"Cell");
-        Caption(b,text,.04f,.03f,.92f,.94f,w<.3f?16:19,TextAnchor.MiddleCenter,selected);
+        Caption(b,text,.04f,.03f,.92f,.94f,size>0?size:w<.3f?16:selected?22:19,TextAnchor.MiddleCenter,selected);
         return b;
+    }
+
+    public Button ModalKey(string text,Action run,float y,float x,float w,float h,int size=0)
+    {
+        var b=DuskKey(text,run,y,x,w,h,size:size);
+        b.gameObject.AddComponent<DuskFocus>().BindButton(b,DuskSprite("Active"));
+        return b;
+    }
+
+    public void ResumeKey(Action run)
+    {
+        var b=ModalKey("继续游戏",run,.31f,.14f,.72f,.072f,size:22);
+        var title=b.GetComponentInChildren<Text>().rectTransform;
+        title.anchorMin=new Vector2(.14f,.03f);
+        var play=Caption(b,"▶",.18f,0,.14f,1,16,TextAnchor.MiddleRight,true);
+        play.font=Skin.headingFont;
     }
 
     public void DuskHeading(string title,Action back,bool compact=false)
@@ -68,38 +84,47 @@ internal sealed partial class FlowPanel
         Back=back;
         DuskKey("返回",back,.025f,.05f,.18f,.05f).name="Action.";
         float y=compact?.077f:.104f;
-        DuskText(title,.07f,y,.86f,.067f,34,TextAnchor.MiddleCenter,true);
+        DuskText(title,.07f,y,.86f,.067f,36,TextAnchor.MiddleCenter,true);
         Box(.15f,y+.079f,.7f,.0018f,Color.white).sprite=DuskSprite("Rule");
     }
 
     public Button DuskRow(string text,Action run,float y,float h,bool home=false,string detail=null,int number=0)
     {
-        var b=Key("",run,y,home?.04f:.06f,home?.69f:.88f,h);
+        var b=Key("",run,y,home?.04f:.06f,home?.73f:.88f,h);
         b.name="Action."+text;
         b.image.sprite=null;
         b.image.color=Color.clear;
+        if(home)
+        {
+            DuskFace(b.image,"Focus");
+            b.image.color=new Color32(75,105,62,150);
+        }
         var bg=Icon(b.transform,DuskSprite("Focus"),0,.015f,1,.97f,Color.white);
         DuskFace(bg,"Focus");
-        float left=number>0?.18f:home?.08f:.05f;
         bool sub=home && detail!=null;
-        var title=Caption(b,text,left,0,home?.88f:number>0?.72f:.57f,sub?.55f:1,
-            sub?24:21,TextAnchor.MiddleLeft);
-        if(sub)Caption(b,detail,left,.52f,.85f,.4f,15,TextAnchor.MiddleLeft);
+        // Reserve matching margins for lesson numbers and trailing controls.
+        bool hasValue=!home && !string.IsNullOrEmpty(detail) && detail!="›";
+        float inset=home?.06f:hasValue?.05f:.18f;
+        float width=hasValue?.48f:1-2*inset;
+        var title=Caption(b,text,inset,sub?.025f:0,width,sub?.54f:1,
+            home?28:20,TextAnchor.MiddleCenter);
+        if(sub)Caption(b,detail,inset,.59f,width,.36f,16,TextAnchor.MiddleCenter);
         if(!home)
         {
             var line=Icon(b.transform,DuskSprite("Rule"),0,0,1,.016f,new Color(1,1,1,.32f));
             line.preserveAspect=false;
-            if(number>0)Caption(b,number.ToString("00"),.05f,0,.12f,1,17,TextAnchor.MiddleLeft,true);
-            if(detail!=null)Caption(b,detail,.56f,0,.39f,1,16,TextAnchor.MiddleRight,true);
+            if(number>0)Caption(b,number.ToString("00"),.05f,0,.12f,1,17,TextAnchor.MiddleCenter,true);
+            if(detail!=null)Caption(b,detail,hasValue?.56f:.82f,0,hasValue?.39f:.125f,1,16,TextAnchor.MiddleCenter,true);
         }
         b.transition=Selectable.Transition.None;
         var focus=b.gameObject.AddComponent<DuskFocus>();
         focus.Bind(bg,title,FocusRow);
-        if(!focused)
+        if(!hasRows && !focused)
         {
             focused=focus;
             focus.Show(true,true);
         }
+        hasRows=true;
         return b;
     }
 
@@ -110,13 +135,15 @@ internal sealed partial class FlowPanel
         row.Show(true);
     }
 
-    public void DuskOption(string title,string key,bool on,Action click,float y,float height,float x,float width)
+    public Image DuskOption(string title,string key,bool on,Action click,float y,float height,float x,float width)
     {
+        // Switches should only highlight after interaction.
+        hasRows=true;
         var b=DuskRow(title,click,y,height);
         b.image.rectTransform.anchorMin=new Vector2(x,1-y-height);
         b.image.rectTransform.anchorMax=new Vector2(x+width,1-y);
         b.name="Option."+key;
-        Icon(b.transform,DuskSprite(on?"On":"Off"),.82f,.24f,.125f,.52f,Color.white);
+        return Icon(b.transform,DuskSprite(on?"On":"Off"),.82f,.24f,.125f,.52f,Color.white);
     }
 
     // Resolve the grid aspect inside the available rect, including when the canvas is resized.

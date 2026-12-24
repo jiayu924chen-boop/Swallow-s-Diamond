@@ -60,7 +60,7 @@ public sealed partial class CarpetLevelMenu
     {
         BeginPage("");
         page.DuskHeading("教程",Home);
-        page.DuskText("基础规则",.12f,.26f,.7f,.047f,17,TextAnchor.MiddleLeft,true);
+        page.DuskText("基础规则",.1f,.26f,.8f,.047f,17,TextAnchor.MiddleCenter,true);
         for(int i=0;i<lessonNames.Length;i++)
         {
             int k=i;

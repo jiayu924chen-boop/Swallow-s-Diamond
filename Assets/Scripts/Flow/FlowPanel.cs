@@ -7,6 +7,7 @@ internal sealed partial class FlowPanel
 {
     public readonly RectTransform root;
     readonly Font font;
+    internal static Font JourneyFont => Skin.font;
     public Action Back;
     public bool GoBack()
     {
@@ -55,6 +56,9 @@ internal sealed partial class FlowPanel
     }
     public void Clear()
     {
+        focused=null;
+        hasRows=false;
+        vibrationTaps=0;
         Back=null;
         for(int i=root.childCount-1;i>=0;i--)
         {
@@ -100,7 +104,7 @@ internal sealed partial class FlowPanel
     }
     public void Logo(float top)
     {
-        var logo=Box(.058f,top,.884f,.246f,Color.white);
+        var logo=Box(.05f,top,.90f,.35f,Color.white);
         logo.sprite=Skin.Title;
         logo.preserveAspect=true;
     }
@@ -143,7 +147,7 @@ internal sealed partial class FlowPanel
         var navigation=b.navigation; navigation.mode=Navigation.Mode.None; b.navigation=navigation;
         var colors=b.colors; colors.disabledColor=new Color(.66f,.62f,.58f,.82f); colors.pressedColor=new Color(.79f,.72f,.61f);colors.fadeDuration=.08f;
         b.colors=colors;
-        b.onClick.AddListener(()=>{if(!CarpetLevelFlow.IsTransitioning && b && b.isActiveAndEnabled && b.interactable) run();});
+        b.onClick.AddListener(()=>{if(!CarpetLevelFlow.IsTransitioning && b && b.isActiveAndEnabled && b.interactable) { AudioManager.PlaySfx(AudioSfx.UI); run(); }});
         if(!string.IsNullOrEmpty(text))
         {
             var t=Label(text,0,0,1,h,primary?Paper:Ink);
@@ -174,10 +178,29 @@ internal sealed partial class FlowPanel
         var a=Box(-1,-1,3,3,new Color(.012f,.075f,.115f,alpha));
         a.raycastTarget=true;
         Back=close;
-        if(close!=null) a.gameObject.AddComponent<Button>().onClick.AddListener(()=>close());
+        if(close!=null) a.gameObject.AddComponent<Button>().onClick.AddListener(()=>{ AudioManager.PlaySfx(AudioSfx.UI); close(); });
     }
     public static bool GardenEnabled => true;
-    public void Options(Action refresh,float top,float x=.17f,float width=.66f,float gap=.079f,bool poster=false,bool dusk=false)
+    int vibrationTaps;
+    float lastVibrationTap;
+
+    void GmLevels(Action back,Action<int> jump)
+    {
+        Clear();
+        Shade(.86f,back);
+        DuskFace(Box(.076f,.15f,.848f,.70f,Color.white),"Modal",1350f);
+        DuskText("GM",.15f,.19f,.7f,.065f,28,TextAnchor.MiddleCenter,true);
+        DuskText("选择关卡",.15f,.255f,.7f,.05f);
+        for(int i=0;i<Journey.Last;i++)
+        {
+            int level=i+1;
+            DuskKey(level.ToString(),()=>jump(level),.33f+i/4*.095f,
+                .14f+i%4*.185f,.165f,.077f).name="GM.Level."+level;
+        }
+        DuskKey("返回",back,.73f,.14f,.72f,.075f);
+    }
+
+    public void Options(Action refresh,float top,float x=.17f,float width=.66f,float gap=.079f,bool poster=false,bool dusk=false,Action<int> jump=null,bool pointerOnly=false)
     {
         string[] names={"音乐","音效","震动"}, keys={"sound","sfx","vibration"};
         for(int i=0;i<3;i++)
@@ -185,16 +208,33 @@ internal sealed partial class FlowPanel
             string key="carpet-setting-"+keys[i];
             bool on=PlayerPrefs.GetInt(key,1)!=0;
             float y=top+i*gap;
+            Image indicator=null;
             void Toggle()
             {
                 bool ok=JourneyText.Preference(key,on?0:1);
                 AudioManager.ApplySavedSetting();
-                refresh();
+                // Keep the focused row and scroll position when changing a switch.
+                float now=Time.unscaledTime;
+                int taps=key=="carpet-setting-vibration" && jump!=null
+                    ? (now-lastVibrationTap<=1f?vibrationTaps+1:1) : 0;
+                if(taps==6) GmLevels(refresh,jump);
+                else
+                {
+                    if(indicator)
+                    {
+                        on=PlayerPrefs.GetInt(key,1)!=0;
+                        indicator.sprite=DuskSprite(on?"On":"Off");
+                    }
+                    else refresh();
+                    vibrationTaps=taps;
+                    lastVibrationTap=now;
+                }
                 if(!ok)Note("设置保存失败");
             }
             if(dusk)
             {
-                DuskOption(names[i],keys[i],on,Toggle,y,gap,x,width);
+                indicator=DuskOption(names[i],keys[i],on,Toggle,y,gap,x,width);
+                if(pointerOnly)indicator.GetComponentInParent<DuskFocus>().UsePointerOnly();
                 continue;
             }
             var option=Key("",Toggle,y,x,width,gap*.86f);

@@ -1,6 +1,6 @@
 {
   "videoPath": "Intro/intro_video.mp4",
-  "logoResource": "Art/Sprites/Intro/swallows_diamond_logo",
+  "logoResource": "Art/Sprites/Oz/SpiritTrailTitle",
   "startButtonResource": "Art/Sprites/Intro/start_button",
   "backgroundColor": "#000000",
   "startButtonText": "\u5f00\u59cb\u6e38\u620f",

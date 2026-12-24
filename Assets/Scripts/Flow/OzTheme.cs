@@ -16,9 +16,14 @@ public sealed class OzTheme : ScriptableObject
     [Range(1, 6)] public float pixelScale = 2;
     public Color veil = new Color32(6, 33, 45, 178);
     public Font font;
+    public Font headingFont;
     [Header("Home artwork")]
     public Sprite Vine, Sunflower, Scrollwork, Cloud, Bough, Halo, Lustre, EdgeLight;
+    public Sprite OrchardBranch, PathDaisies, TitleMeadow;
+    public AnimationClip GrassBreeze;
     public AnimationClip CloudDrift, MoonPulse, StarGlint, LeafSway, TitleShine;
+
+    public AnimationClip SpiritExpressions, SpiritBlink, WingLight, HearthLight, FireflyDrift;
 
     private static OzTheme current;
     public static OzTheme Current => current ? current : current = Resources.Load<OzTheme>("Config/OzTheme");

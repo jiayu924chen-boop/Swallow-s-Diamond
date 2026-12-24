@@ -145,7 +145,7 @@ public sealed partial class CarpetLevelMenu : MonoBehaviour
     {
         instance=this;
         CarpetBgmPlayer.EnsurePlaying();
-        uiFont=LoadUiFont();
+        uiFont=FlowPanel.JourneyFont;
         ApplyJsonConfig();
         EnsureEventSystemExists();
         foreach(Transform child in transform) child.gameObject.SetActive(false);

@@ -24,7 +24,11 @@ public sealed partial class CarpetLevelMenu
         page.DuskHeading("设置",Home);
         page.Scroll(.276f,.574f,Mathf.Max(.574f,266f/Mathf.Max(1,Screen.safeArea.height)),settingsScroll,v=>settingsScroll=v);
         const float gap=1f/7;
-        page.Options(Preferences,0,.06f,.88f,gap,dusk:true);
+        page.Options(Preferences,0,.06f,.88f,gap,dusk:true,jump:level=>{
+            JourneyEvents.Entry="gm";
+            picked=level;
+            PlayStage(level,true);
+        });
         string language=JourneyText.English?"English":"简体中文";
         var languageRow=page.DuskRow("语言",Languages,3*gap,gap,detail:language+"  ›");
         languageRow.name="Action.语言    "+language;

@@ -7,8 +7,8 @@ MonoBehaviour:
   m_Enabled: 1
   m_Script: {fileID: 11500000, guid: 9b878d41e528471a8d251a3f23569ef5, type: 3}
   m_Name: OzTheme
-  EmeraldCity: {fileID: 21300000, guid: 4b2abcc6799d48a88fe4910460f53ef2, type: 3}
-  Title: {fileID: 21300000, guid: b5134c8f3dff425596f1032cb6b2d119, type: 3}
+  EmeraldCity: {fileID: 21300000, guid: 18d2c74890474966953727386c9fa2d6, type: 3}
+  Title: {fileID: 21300000, guid: ab357041c72245af84dfeccfa743fb20, type: 3}
   Parchment: {fileID: 21300000, guid: a9c0ae1098e24701998440f469efbd06, type: 3}
   Night: {fileID: 21300000, guid: a46a1e1cbf39445a8b7c6af4389317ec, type: 3}
   Ivory: {fileID: 21300000, guid: 39eff1555a3d42b699e37c8f40781f99, type: 3}
@@ -24,7 +24,8 @@ MonoBehaviour:
   sheetShadow: 13
   pixelScale: 2
   veil: {r: 0.025, g: 0.117, b: 0.16, a: 0.72}
-  font: {fileID: 0}
+  font: {fileID: 12800000, guid: 63079632da9c55446958b94165cfa263, type: 3}
+  headingFont: {fileID: 12800000, guid: 36ea10bb6777c8146b38db6e99641a92, type: 3}
   Retry: {fileID: 21300000, guid: d0109bfd5cf24109b89d6818bc5748a5, type: 3}
   Undo: {fileID: 21300000, guid: 5d5fb1ac0933402088154c8558b0473d, type: 3}
   Sound: {fileID: 21300000, guid: e96e2101c45b4d9fa7021e80272493c5, type: 3}
@@ -48,3 +49,12 @@ MonoBehaviour:
   StarGlint: {fileID: 7400000, guid: fb29b0a4cbfd4697923d6eebcf611f36, type: 2}
   LeafSway: {fileID: 7400000, guid: 1a84dcf6e0a5469f96be7068ee805e7c, type: 2}
   TitleShine: {fileID: 7400000, guid: 4c331e0d153b4c64be1b6a118cf9bb6f, type: 2}
+  SpiritBlink: {fileID: 7400000, guid: 54af21ffaa3e43a882c29d7af00d44d8, type: 2}
+  WingLight: {fileID: 7400000, guid: ae7341264cad49c0b1a5df78a22f66d4, type: 2}
+  HearthLight: {fileID: 7400000, guid: 87b0f3264acd4c28b1fa1dbced8481e3, type: 2}
+  FireflyDrift: {fileID: 7400000, guid: eff70343e8c148d18471a973dae07557, type: 2}
+  OrchardBranch: {fileID: 21300000, guid: cfac320c37bd46868a311ca174b9fb2d, type: 3}
+  PathDaisies: {fileID: 21300000, guid: aad4a3fb143f412ea333e9a407b7c883, type: 3}
+  TitleMeadow: {fileID: 21300000, guid: 788843ca023642589d80efd6d7906506, type: 3}
+  GrassBreeze: {fileID: 7400000, guid: a7af4cec06ae4caca1a0b75da34311b0, type: 2}
+  SpiritExpressions: {fileID: 7400000, guid: 871397d3c73c467aa15332e7f5fe896c, type: 2}

@@ -11,7 +11,7 @@ public sealed partial class IntroSceneController : MonoBehaviour
 {
     private const string ConfigPath = "Intro/intro_story_config.json";
     private const string DefaultVideoPath = "Intro/intro_video.mp4";
-    private const string DefaultLogoResourcePath = "Art/Sprites/Intro/swallows_diamond_logo";
+    private const string DefaultLogoResourcePath = "Art/Sprites/Oz/SpiritTrailTitle";
     private const string DefaultStartButtonResourcePath = "Art/Sprites/Intro/start_button";
 
     private IntroConfig config;
@@ -82,7 +82,7 @@ public sealed partial class IntroSceneController : MonoBehaviour
     {
         AudioManager.EnsureExists();
         CarpetBgmPlayer.EnsurePlaying();
-        uiFont = LoadUiFont();
+        uiFont = FlowPanel.JourneyFont;
         if(!Journey.Story) { StartCoroutine(Splash()); return; }
         Journey.Story=false;
         config = LoadConfig();
@@ -158,8 +158,9 @@ public sealed partial class IntroSceneController : MonoBehaviour
                 }
             }
             var caption=comic.Label(line,flip?.09f:.375f,top+.018f,.53f,pitch-.06f,FlowPanel.Ink);
-            caption.alignment=TextAnchor.MiddleLeft;
-            caption.resizeTextMaxSize=Mathf.Max(22,Mathf.RoundToInt(Screen.width*.036f));
+            caption.alignByGeometry=true;
+            caption.lineSpacing=1.16f;
+            caption.resizeTextMaxSize=Mathf.Max(12,Mathf.RoundToInt(Screen.safeArea.width*.036f));
         }
         if(lineIndex+1==count && pageIndex+1>=StoryPageCount())
             comic.Key("点击继续  ·  Tap to continue",NextPanel,.896f,primary:true);
@@ -182,11 +183,11 @@ public sealed partial class IntroSceneController : MonoBehaviour
     {
         var splash=new FlowPanel(transform,uiFont,500);
         splash.Shade(1);
-        splash.Box(.33f,.38f,.34f,.21f,FlowPanel.Gold,FlowPanel.Gem);
-        splash.Label("SWALLOW’S DIAMOND",.08f,.60f,.84f,.07f,FlowPanel.Paper);
+        splash.Box(.33f,.38f,.34f,.21f,Color.white,"Gameplay/Spirit");
+        splash.Label("SPIRIT\nTRAIL",.08f,.60f,.84f,.07f,FlowPanel.Paper);
         yield return new WaitForSecondsRealtime(.65f);
         splash.Clear(); splash.Backdrop(true);
-        splash.Logo(.28f);
+        splash.Logo(.19f);
         if(!Application.CanStreamedLevelBeLoaded(CarpetLevelFlow.MenuSceneName))
         {
             JourneyEvents.LoadFailure("startup","missing_scene");
@@ -365,7 +366,6 @@ public sealed partial class IntroSceneController : MonoBehaviour
 
         activeLineValue = value;
         activeLine = AddText(storyList, "", Mathf.Max(16, config.storyFontSize), FontStyle.Normal, Color.white);
-        activeLine.alignment = TextAnchor.MiddleLeft;
         activeLine.horizontalOverflow = HorizontalWrapMode.Wrap;
         activeLine.verticalOverflow = VerticalWrapMode.Overflow;
         activeLine.lineSpacing = 1.18f;
@@ -546,21 +546,6 @@ public sealed partial class IntroSceneController : MonoBehaviour
     {
         string path = string.IsNullOrEmpty(value) ? fallback : value;
         return Path.ChangeExtension(path.Replace("\\", "/"), null);
-    }
-
-    private static Font LoadUiFont()
-    {
-        string[] candidates =
-        {
-            "Microsoft YaHei UI",
-            "Microsoft YaHei",
-            "SimHei",
-            "Noto Sans CJK SC",
-            "Arial"
-        };
-
-        Font font = Font.CreateDynamicFontFromOSFont(candidates, 16);
-        return font != null ? font : Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
     }
 
     private Text AddText(RectTransform parent, string value, int size, FontStyle style, Color color)

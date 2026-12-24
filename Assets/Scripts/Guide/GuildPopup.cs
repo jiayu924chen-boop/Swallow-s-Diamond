@@ -26,14 +26,7 @@ public sealed class GuildPopup : MonoBehaviour
 
     private void ApplyReadableFont()
     {
-        Font font = Font.CreateDynamicFontFromOSFont(
-            new[] { "Microsoft YaHei UI", "Microsoft YaHei", "SimHei", "Noto Sans CJK SC", "Arial" },
-            32);
-        if (font == null)
-        {
-            font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-        }
-
+        Font font = FlowPanel.JourneyFont;
         foreach (Text text in GetComponentsInChildren<Text>(true))
         {
             text.font = font;
@@ -65,6 +58,7 @@ public sealed class GuildPopup : MonoBehaviour
 
     private void Confirm()
     {
+        AudioManager.PlaySfx(AudioSfx.UI);
         if (!string.IsNullOrEmpty(saveKey))
         {
             PlayerPrefs.SetInt(saveKey, 1);

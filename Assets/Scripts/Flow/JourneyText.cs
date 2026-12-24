@@ -40,7 +40,7 @@ internal static class JourneyText
         {"开始新游戏","Start a new game"},{"将覆盖当前进度、通关和引导记录。\n是否继续？","Replace your progress, completed levels and tutorials?"},
         {"本关操作不会保留。\n再次进入将从本关开头开始。","Your moves will be lost. You will start this level from the beginning."},
         {"重开将清除本关操作和撤回记录。","Restarting clears your moves and undo history."},
-        {"上一步","Previous"},{"下一步","Next"},{"下一关","Next level"},{"再次游玩","Play again"},
+        {"上一步","Previous"},{"下一步","Next"},{"关卡完成","LEVEL CLEAR"},{"下一关","Next level"},{"再次游玩","Play again"},
         {"完成","Done"},{"重播","Replay"},{"跳过","Skip"},{"跳过引导","Skip tutorial"},{"知道了","Got it"},
         {"基础规则","Basic rules"},{"移动","Movement"},{"目标","Targets"},{"回退","Backtracking"},{"联动钻石","Linked gems"},
         {"颜色通行","Color crossing"},{"未解锁","Locked"},{"红","Red"},{"绿","Green"},{"蓝","Blue"},{"紫","Purple"},
