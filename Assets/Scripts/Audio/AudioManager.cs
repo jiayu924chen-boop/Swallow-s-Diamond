@@ -5,6 +5,9 @@ public static class AudioSfx
 {
     public const string Start = "start";
     public const string UI = "UI";
+    public const string Pickup = "pickup";
+    public const string Blocked = "blocked";
+    public const string Undo = "undo";
     public const string Move = "move";
     public const string Target = "target";
     public const string Win = "win";
@@ -26,6 +29,53 @@ public sealed class AudioManager : MonoBehaviour
     [SerializeField] private AudioSource sfxAudio;
 
     private AudioListener ownedListener;
+    private string pendingCue;
+    private float nextStep, nextKnock, nextClick, nextTarget;
+
+    // Input may cross several cells or trigger a modal action in one frame.
+    private static int Priority(string cue)
+    {
+        switch (cue)
+        {
+            case AudioSfx.UI: return 0;
+            case AudioSfx.Move: return 1;
+            case AudioSfx.Pickup: return 2;
+            case AudioSfx.Undo: return 3;
+            case AudioSfx.Blocked: return 4;
+            case AudioSfx.Target: return 5;
+            default: return 6;
+        }
+    }
+
+    private void LateUpdate()
+    {
+        string cue = pendingCue;
+        pendingCue = null;
+        if (cue == null || sfxAudio == null || sfxAudio.mute) return;
+        float now = Time.unscaledTime;
+        if (cue == AudioSfx.Move || cue == AudioSfx.Undo)
+        {
+            if (now < nextStep) return;
+            nextStep = now + 0.075f;
+        }
+        else if (cue == AudioSfx.Target)
+        {
+            // Crossing back and forth over a goal should not stack long chime tails.
+            if (now < nextTarget) return;
+            nextTarget = now + 0.65f;
+        }
+        else if (cue == AudioSfx.Blocked)
+        {
+            if (now < nextKnock) return;
+            nextKnock = now + 0.18f;
+        }
+        else if (cue == AudioSfx.UI)
+        {
+            if (now < nextClick) return;
+            nextClick = now + 0.045f;
+        }
+        Play(cue, false, false);
+    }
 
     public static AudioManager Instance => EnsureExists();
 
@@ -61,7 +111,9 @@ public sealed class AudioManager : MonoBehaviour
 
     public static void PlaySfx(string soundType)
     {
-        EnsureExists().Play(soundType, false, false);
+        var manager = EnsureExists();
+        if (manager.pendingCue == null || Priority(soundType) >= Priority(manager.pendingCue))
+            manager.pendingCue = soundType;
     }
 
     public static void StopBgm()
@@ -76,6 +128,7 @@ public sealed class AudioManager : MonoBehaviour
     public static void StopSfx()
     {
         AudioManager manager = EnsureExists();
+        manager.pendingCue = null;
         if (manager.sfxAudio != null)
         {
             manager.sfxAudio.Stop();
@@ -144,7 +197,7 @@ public sealed class AudioManager : MonoBehaviour
 
     private void Play(string soundType, bool isBgm, bool loop)
     {
-        EnsureSetup();
+        if (isBgm || sfxAudio == null) EnsureSetup();
         if (!TryGetClip(soundType, out AudioClip clip))
         {
             Debug.LogWarning("Audio clip not found for type: " + soundType);
@@ -160,7 +213,10 @@ public sealed class AudioManager : MonoBehaviour
         if (!isBgm)
         {
             target.loop = false;
-            target.PlayOneShot(clip);
+            float gain = soundType == AudioSfx.Pickup ? 0.36f :
+                         soundType == AudioSfx.Target ? 0.46f :
+                         soundType == AudioSfx.Start ? 0.55f : 1f;
+            target.PlayOneShot(clip, gain);
             return;
         }
 
@@ -260,6 +316,7 @@ public sealed class AudioManager : MonoBehaviour
         if (sfxAudio != null)
         {
             bool effects = PlayerPrefs.GetInt("carpet-setting-sfx",1)!=0;
+            if (!effects) sfxAudio.Stop();
             sfxAudio.volume = effects ? DefaultSfxVolume : 0f;
             sfxAudio.mute = !effects;
         }

@@ -16,14 +16,20 @@ MonoBehaviour:
   - soundType: bgm
     clip: {fileID: 8300000, guid: 6b194a4b91f94efa98e332624e858357, type: 3}
   - soundType: UI
-    clip: {fileID: 8300000, guid: cdd9768d4645de843b51fabb4c78602b, type: 3}
+    clip: {fileID: 8300000, guid: e66a515608704f3d8f3a410fa61c8aa1, type: 3}
   - soundType: win
     clip: {fileID: 8300000, guid: 405d7a8cb76aa3d49aea1cce5992b82a, type: 3}
   - soundType: target
     clip: {fileID: 8300000, guid: bc1f26600663e3b49bd650065d89e1f3, type: 3}
   - soundType: move
-    clip: {fileID: 8300000, guid: cb09a40e24764c24baffbdeef4dc93f4, type: 3}
+    clip: {fileID: 8300000, guid: 7b54a7f7dfec4effbe98d671582a2232, type: 3}
   - soundType: chapter
     clip: {fileID: 8300000, guid: 930f91139b4665d4c80ab547b3e065fd, type: 3}
   - soundType: start
     clip: {fileID: 8300000, guid: cf83e83fa3516c74098cdb4200b3e521, type: 3}
+  - soundType: pickup
+    clip: {fileID: 8300000, guid: cdd9768d4645de843b51fabb4c78602b, type: 3}
+  - soundType: blocked
+    clip: {fileID: 8300000, guid: 57ee8a404d334689a8a74732e5432831, type: 3}
+  - soundType: undo
+    clip: {fileID: 8300000, guid: 42e9af9c67434ccc98c609fc91552705, type: 3}

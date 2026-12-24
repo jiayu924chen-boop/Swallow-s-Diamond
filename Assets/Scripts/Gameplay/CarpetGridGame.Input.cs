@@ -24,6 +24,7 @@ public sealed partial class CarpetGridGame
             return;
         }
 
+        AudioManager.PlaySfx(AudioSfx.Pickup);
         selected=carpet;
         activePointerId = eventData.pointerId;
         pressPosition = eventData.position;
